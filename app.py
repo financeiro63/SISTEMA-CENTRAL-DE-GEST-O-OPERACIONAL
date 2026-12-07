@@ -3,7 +3,7 @@ Arquivo principal: login, menu e navegação.
 """
 import streamlit as st
 
-st.set_page_config(page_title="Gestão Operacional · Manta", page_icon="🏊", layout="wide")
+st.set_page_config(page_title="Gestão Operacional · Manta", page_icon=":material/pool:", layout="wide")
 
 import auth  # noqa: E402
 import db  # noqa: E402
@@ -51,30 +51,33 @@ if usuario.get("trocar_senha"):
 # ---- Menu conforme o perfil -----------------------------------------
 P = st.Page
 paginas = {
-    "Principal": [P(dashboard.render, title="Dashboard", icon="📊", default=True)],
-    "Compras": [P(notas.render, title="Notas Fiscais", icon="🧾", url_path="notas"),
-                P(itens.render, title="Itens comprados", icon="🛒", url_path="itens")],
+    "Principal": [P(dashboard.render, title="Dashboard", icon=":material/dashboard:", default=True)],
+    "Compras": [P(notas.render, title="Notas Fiscais", icon=":material/receipt_long:", url_path="notas"),
+                P(itens.render, title="Itens comprados", icon=":material/shopping_cart:", url_path="itens")],
     "Cadastros": [
-        P(unidades.render, title="Unidades", icon="🏢", url_path="unidades"),
-        P(produtos.render, title="Produtos", icon="📦", url_path="produtos"),
-        P(fornecedores.render, title="Fornecedores", icon="🚚", url_path="fornecedores"),
+        P(unidades.render, title="Unidades", icon=":material/apartment:", url_path="unidades"),
+        P(produtos.render, title="Produtos", icon=":material/inventory_2:", url_path="produtos"),
+        P(fornecedores.render, title="Fornecedores", icon=":material/local_shipping:", url_path="fornecedores"),
     ],
 }
 if usuario["perfil"] == "gerente":
     paginas["Cadastros"] = [paginas["Cadastros"][1]]  # gerente só consulta produtos
 
-admin = [P(conta.render, title="Minha conta", icon="👤", url_path="conta")]
+admin = [P(conta.render, title="Minha conta", icon=":material/person:", url_path="conta")]
 if usuario["perfil"] == "gestor":
     admin = [
-        P(usuarios.render, title="Usuários", icon="🔐", url_path="usuarios"),
-        P(backup.render, title="Backup", icon="💾", url_path="backup"),
+        P(usuarios.render, title="Usuários", icon=":material/manage_accounts:", url_path="usuarios"),
+        P(backup.render, title="Backup", icon=":material/backup:", url_path="backup"),
     ] + admin
 paginas["Administração"] = admin
 
 with st.sidebar:
-    st.markdown(f"**{usuario['nome']}**  \n{auth.PERFIS[usuario['perfil']]}"
-                + (f" · {usuario['local_nome']}" if usuario.get("local_nome") else ""))
-    if st.button("Sair", width="stretch"):
+    st.markdown(
+        f"<div class='user-box'><div class='n'>{usuario['nome']}</div>"
+        f"<div class='p'>{auth.PERFIS[usuario['perfil']]}"
+        + (f" · {usuario['local_nome']}" if usuario.get("local_nome") else "")
+        + "</div></div>", unsafe_allow_html=True)
+    if st.button("Sair", width="stretch", icon=":material/logout:"):
         auth.sair()
 
 st.navigation(paginas).run()

@@ -105,7 +105,9 @@ def tela_primeiro_acesso():
 def tela_login():
     col = st.columns([1, 2, 1])[1]
     with col:
-        st.markdown("<div class='login-titulo'>MANTA · Gestão Operacional</div>",
+        st.markdown("<div class='login-marca'>M</div>"
+                    "<div class='login-titulo'>MANTA · Gestão Operacional</div>"
+                    "<div class='login-sub'>Acesse com seu login e senha</div>",
                     unsafe_allow_html=True)
         with st.form("login"):
             login = st.text_input("Login")
