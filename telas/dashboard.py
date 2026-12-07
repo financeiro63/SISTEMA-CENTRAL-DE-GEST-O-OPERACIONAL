@@ -6,7 +6,7 @@ import ui
 
 
 def render():
-    st.title("Dashboard")
+    ui.cabecalho("Dashboard", "Visão geral das compras e cadastros", "Gestão Manta")
     c1, _ = st.columns([2, 3])
     with c1:
         unidade_id, unidade_nome = ui.filtro_unidade("dash_unidade")
@@ -88,12 +88,12 @@ def render():
             n_c = int(nf["conferir"].sum())
             ui.card("NFs a conferir", n_c, "divergências", "alerta" if n_c else "")
         g1, g2 = st.columns(2)
-        with g1:
+        with g1, st.container(border=True):
             st.caption("Gastos por unidade")
             st.bar_chart(nf.groupby("unidade", as_index=False)["valor"].sum()
                            .sort_values("valor", ascending=False),
                          x="unidade", y="valor", color=ui.AZUL, horizontal=True)
-        with g2:
+        with g2, st.container(border=True):
             st.caption("Gastos por fornecedor")
             st.bar_chart(nf.groupby("fornecedor", as_index=False)["valor"].sum()
                            .sort_values("valor", ascending=False),

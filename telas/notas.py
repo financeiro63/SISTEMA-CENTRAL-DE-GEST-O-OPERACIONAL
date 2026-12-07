@@ -51,7 +51,7 @@ def _excel(df: pd.DataFrame) -> bytes:
 
 
 def render():
-    st.title("Notas Fiscais")
+    ui.cabecalho("Notas Fiscais", "Consulta, lançamento e conferência das NFs", "Compras")
     pode_editar = auth.tem_perfil("gestor", "compras")
 
     c1, c2 = st.columns([2, 3])
@@ -108,12 +108,12 @@ def render():
         # ---- Gráficos --------------------------------------------------
         if not vis.empty:
             g1, g2 = st.columns(2)
-            with g1:
+            with g1, st.container(border=True):
                 st.caption("Valor por unidade")
                 por_un = vis.groupby("unidade", as_index=False)["valor_total"].sum() \
                             .sort_values("valor_total", ascending=False)
                 st.bar_chart(por_un, x="unidade", y="valor_total", color=ui.AZUL, horizontal=True)
-            with g2:
+            with g2, st.container(border=True):
                 st.caption("Valor por fornecedor")
                 por_f = vis.groupby("fornecedor", as_index=False)["valor_total"].sum() \
                            .sort_values("valor_total", ascending=False)
