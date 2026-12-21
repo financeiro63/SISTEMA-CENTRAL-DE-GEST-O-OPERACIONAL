@@ -21,6 +21,7 @@ STATUS_ROTULO = {
     "recusado": "Recusado",
     "cancelado": "Cancelado",
 }
+TIPO_ROTULO = {"compra": "Pedido de compra", "retirada": "Retirada da Central"}
 MAX_PENDENTES = 10
 MAX_LINHAS = 200
 TOKEN_OK = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
@@ -48,11 +49,11 @@ SQL_COMPRAS_UNIDADE = """select distinct on (i.produto_id) i.produto_id, i.valor
 SQL_PENDENTES = """select count(*) as n from solicitacoes
  where gerente_id = :g and status = 'pendente'"""
 
-SQL_INS_SOL = """insert into solicitacoes (local_id, gerente_id, observacao)
- values (:l, :g, :o) returning id"""
+SQL_INS_SOL = """insert into solicitacoes (local_id, gerente_id, tipo, observacao)
+ values (:l, :g, :t, :o) returning id"""
 
-SQL_INS_ITEM = """insert into solicitacao_itens (solicitacao_id, produto_id, quantidade, unidade_compra, ultimo_preco)
- values (:s, :p, :q, :u, :pr)"""
+SQL_INS_ITEM = """insert into solicitacao_itens (solicitacao_id, produto_id, quantidade, unidade_compra, ultimo_preco, atendimento)
+ values (:s, :p, :q, :u, :pr, :a)"""
 
 SQL_INS_NOVO = """insert into solicitacao_itens_novos (solicitacao_id, nome, unidade, observacao)
  values (:s, :n, :u, :o) returning id"""
@@ -60,7 +61,7 @@ SQL_INS_NOVO = """insert into solicitacao_itens_novos (solicitacao_id, nome, uni
 SQL_INS_ITEM_NOVO = """insert into solicitacao_itens (solicitacao_id, item_novo_id, quantidade, unidade_compra)
  values (:s, :i, :q, :u)"""
 
-SQL_MEUS = """select id, status, observacao, resposta, criado_em
+SQL_MEUS = """select id, tipo, status, observacao, resposta, criado_em
   from solicitacoes where gerente_id = :g order by id desc limit 30"""
 
 SQL_MEUS_ITENS = """select i.solicitacao_id, coalesce(p.nome, n.nome) as item, (n.id is not null) as novo,
@@ -130,18 +131,19 @@ def _tabela_itens(local_id: int) -> pd.DataFrame:
     return df.reset_index(drop=True)
 
 
-def _enviar(ctx, carrinho: dict, novos: list, obs: str, tabela: pd.DataFrame):
+def _enviar(ctx, tipo: str, carrinho: dict, novos: list, obs: str, tabela: pd.DataFrame):
     info = tabela.set_index("id")
     with db.transacao() as conn:
         sid = conn.execute(text(SQL_INS_SOL), {"l": ctx["local_id"], "g": ctx["gerente_id"],
-                                               "o": obs or None}).scalar()
+                                               "t": tipo, "o": obs or None}).scalar()
         for pid, qtd in carrinho.items():
             if pid not in info.index:
                 continue
             r = info.loc[pid]
             preco = float(r["valor_unitario"]) if pd.notna(r["valor_unitario"]) else None
             conn.execute(text(SQL_INS_ITEM), {"s": sid, "p": int(pid), "q": float(qtd),
-                                              "u": r["unidade"], "pr": preco})
+                                              "u": r["unidade"], "pr": preco,
+                                              "a": "central" if tipo == "retirada" else None})
         for n in novos:
             nid = conn.execute(text(SQL_INS_NOVO), {"s": sid, "n": n["nome"], "u": n["unidade"],
                                                     "o": n.get("obs") or None}).scalar()
@@ -150,33 +152,39 @@ def _enviar(ctx, carrinho: dict, novos: list, obs: str, tabela: pd.DataFrame):
     return sid
 
 
-def _aba_novo(ctx):
+def _aba_novo(ctx, tipo: str):
+    """tipo = 'compra' (pedido de compra) ou 'retirada' (retirada de material na Central)."""
     ss = st.session_state
-    ss.setdefault("_carrinho", {})
-    ss.setdefault("_novos", [])
-    if ss.get("_enviado"):
-        st.success(f"Pedido nº {ss['_enviado']} enviado. Acompanhe na aba **Meus pedidos**.")
-        if st.button("Fazer outro pedido"):
-            ss["_enviado"] = None
+    kc, kn, ke = f"_carrinho_{tipo}", f"_novos_{tipo}", f"_enviado_{tipo}"
+    ss.setdefault(kc, {})
+    ss.setdefault(kn, [])
+    retirada = tipo == "retirada"
+    if ss.get(ke):
+        st.success(f"Pedido nº {ss[ke]} enviado. Acompanhe na aba **Meus pedidos**.")
+        if st.button("Fazer outro pedido", key=f"outro_{tipo}"):
+            ss[ke] = None
             st.rerun()
         return
 
     tabela = _tabela_itens(ctx["local_id"])
-    carrinho: dict = ss["_carrinho"]
+    carrinho: dict = ss[kc]
 
-    st.caption("Informe a **quantidade** dos itens que precisa e depois clique em **Enviar pedido**. "
-               "Itens que a sua unidade já comprou aparecem primeiro.")
+    if retirada:
+        st.caption("Informe a **quantidade** de material que vai **retirar na Central** e clique em "
+                   "**Enviar pedido**. Compras vai separar e avisar.")
+    else:
+        st.caption("Informe a **quantidade** dos itens que precisa **comprar** e clique em **Enviar pedido**. "
+                   "Itens que a sua unidade já comprou aparecem primeiro.")
     c1, c2, c3 = st.columns([3, 2, 2])
-    busca = c1.text_input("Buscar produto", placeholder="Ex.: saco de lixo, cloro, papel...")
+    busca = c1.text_input("Buscar produto", placeholder="Ex.: saco de lixo, cloro, papel...", key=f"busca_{tipo}")
     cats = ["Todas as categorias"] + sorted(tabela["categoria"].unique().tolist())
-    cat = c2.selectbox("Categoria", cats)
-    so_comprados = c3.toggle("Só o que a unidade já comprou", value=False)
+    cat = c2.selectbox("Categoria", cats, key=f"cat_{tipo}")
+    so_comprados = c3.toggle("Só o que a unidade já comprou", value=False, key=f"soc_{tipo}")
 
     vis = tabela
     if busca.strip():
-        termos = _sem_acento(busca).split()
         alvo = vis["nome"].map(_sem_acento)
-        for t in termos:
+        for t in _sem_acento(busca).split():
             vis = vis[alvo.loc[vis.index].str.contains(re.escape(t), regex=True)]
     if cat != "Todas as categorias":
         vis = vis[vis["categoria"] == cat]
@@ -192,12 +200,14 @@ def _aba_novo(ctx):
         "Última compra": vis["ultima_compra"],
         "Quantidade": [carrinho.get(int(i), 0.0) for i in vis["id"]],
     }).reset_index(drop=True)
+    colunas = ["Produto", "Unidade", "Quantidade"] if retirada else \
+        ["Produto", "Unidade", "Último valor pago", "Última compra", "Quantidade"]
 
-    chave = "ed_" + hashlib.md5(f"{busca}|{cat}|{so_comprados}".encode()).hexdigest()[:10]
+    chave = f"ed_{tipo}_" + hashlib.md5(f"{busca}|{cat}|{so_comprados}".encode()).hexdigest()[:10]
     res = st.data_editor(
         ed, key=chave, hide_index=True, height=430, width="stretch",
         disabled=["Produto", "Unidade", "Último valor pago", "Última compra"],
-        column_order=["Produto", "Unidade", "Último valor pago", "Última compra", "Quantidade"],
+        column_order=colunas,
         column_config={
             "Quantidade": st.column_config.NumberColumn("Quantidade", min_value=0.0, max_value=100000.0,
                                                         step=1.0, format="%g"),
@@ -210,28 +220,29 @@ def _aba_novo(ctx):
         else:
             carrinho.pop(pid, None)
 
-    with st.expander("Não achou o item? Peça um item novo"):
-        with st.form("novo_item", clear_on_submit=True):
-            n1, n2, n3 = st.columns([4, 2, 2])
-            nome = n1.text_input("Nome do item (com marca/tamanho, se souber)")
-            un = n2.selectbox("Unidade", ui.UNIDADES_MEDIDA)
-            qtd = n3.number_input("Quantidade", min_value=0.0, step=1.0, value=1.0)
-            obs_n = st.text_input("Observação (opcional)")
-            if st.form_submit_button("Adicionar ao pedido"):
-                nome = (nome or "").strip()
-                existentes = set(tabela["nome"].map(_sem_acento))
-                if len(nome) < 3:
-                    st.warning("Escreva o nome do item.")
-                elif qtd <= 0:
-                    st.warning("Informe a quantidade.")
-                elif _sem_acento(nome) in existentes:
-                    st.warning("Este item já existe na lista acima. Use a busca e informe a quantidade.")
-                elif len(ss["_novos"]) >= 20:
-                    st.warning("Limite de 20 itens novos por pedido.")
-                else:
-                    ss["_novos"].append({"nome": nome[:150], "unidade": un, "qtd": float(qtd),
-                                         "obs": (obs_n or "").strip()[:200]})
-                    st.rerun()
+    if not retirada:
+        with st.expander("Não achou o item? Peça um item novo"):
+            with st.form("novo_item", clear_on_submit=True):
+                n1, n2, n3 = st.columns([4, 2, 2])
+                nome = n1.text_input("Nome do item (com marca/tamanho, se souber)")
+                un = n2.selectbox("Unidade", ui.UNIDADES_MEDIDA)
+                qtd = n3.number_input("Quantidade", min_value=0.0, step=1.0, value=1.0)
+                obs_n = st.text_input("Observação (opcional)")
+                if st.form_submit_button("Adicionar ao pedido"):
+                    nome = (nome or "").strip()
+                    existentes = set(tabela["nome"].map(_sem_acento))
+                    if len(nome) < 3:
+                        st.warning("Escreva o nome do item.")
+                    elif qtd <= 0:
+                        st.warning("Informe a quantidade.")
+                    elif _sem_acento(nome) in existentes:
+                        st.warning("Este item já existe na lista acima. Use a busca e informe a quantidade.")
+                    elif len(ss[kn]) >= 20:
+                        st.warning("Limite de 20 itens novos por pedido.")
+                    else:
+                        ss[kn].append({"nome": nome[:150], "unidade": un, "qtd": float(qtd),
+                                       "obs": (obs_n or "").strip()[:200]})
+                        st.rerun()
 
     st.divider()
     st.subheader("Resumo do pedido")
@@ -239,19 +250,19 @@ def _aba_novo(ctx):
     linhas = [{"Item": nomes.loc[p, "nome"], "Quantidade": _fmt_qtd(q), "Unidade": nomes.loc[p, "unidade"],
                "Tipo": "Catálogo"} for p, q in carrinho.items() if p in nomes.index]
     linhas += [{"Item": n["nome"], "Quantidade": _fmt_qtd(n["qtd"]), "Unidade": n["unidade"],
-                "Tipo": "Item novo (a aprovar)"} for n in ss["_novos"]]
+                "Tipo": "Item novo (a aprovar)"} for n in ss[kn]]
     if linhas:
         st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
-        if ss["_novos"]:
-            rem = st.selectbox("Remover item novo", ["—"] + [n["nome"] for n in ss["_novos"]])
-            if rem != "—" and st.button("Remover"):
-                ss["_novos"] = [n for n in ss["_novos"] if n["nome"] != rem]
+        if ss[kn]:
+            rem = st.selectbox("Remover item novo", ["—"] + [n["nome"] for n in ss[kn]], key=f"rem_{tipo}")
+            if rem != "—" and st.button("Remover", key=f"remb_{tipo}"):
+                ss[kn] = [n for n in ss[kn] if n["nome"] != rem]
                 st.rerun()
     else:
         st.info("Nenhum item no pedido ainda.")
 
-    obs = st.text_area("Observação para Compras (opcional)", max_chars=500)
-    if st.button("Enviar pedido", type="primary", disabled=not linhas):
+    obs = st.text_area("Observação para Compras (opcional)", max_chars=500, key=f"obs_{tipo}")
+    if st.button("Enviar pedido", type="primary", disabled=not linhas, key=f"env_{tipo}"):
         if len(linhas) > MAX_LINHAS:
             st.error(f"Máximo de {MAX_LINHAS} itens por pedido.")
             return
@@ -260,12 +271,12 @@ def _aba_novo(ctx):
             st.error("Você já tem muitos pedidos aguardando análise. Aguarde Compras responder.")
             return
         try:
-            sid = _enviar(ctx, dict(carrinho), list(ss["_novos"]), obs.strip(), tabela)
+            sid = _enviar(ctx, tipo, dict(carrinho), list(ss[kn]), obs.strip(), tabela)
         except Exception:
             st.error("Não foi possível enviar o pedido. Tente de novo; se continuar, avise Compras.")
             return
-        db.registrar("pedido_enviado", "solicitacoes", sid, f"unidade {ctx['local_nome']}")
-        ss["_carrinho"], ss["_novos"], ss["_enviado"] = {}, [], sid
+        db.registrar("pedido_enviado", "solicitacoes", sid, f"{tipo} · unidade {ctx['local_nome']}")
+        ss[kc], ss[kn], ss[ke] = {}, [], sid
         st.rerun()
 
 
@@ -278,7 +289,10 @@ def _aba_meus(ctx):
     meus["criado_em"] = pd.to_datetime(meus["criado_em"], utc=True).dt.tz_convert("America/Sao_Paulo")
     for _, p in meus.iterrows():
         rot = STATUS_ROTULO.get(p["status"], p["status"])
-        with st.expander(f"Pedido nº {p['id']} · {p['criado_em']:%d/%m/%Y %H:%M} · {rot}"):
+        if p["tipo"] == "retirada" and p["status"] == "entregue":
+            rot = "Retirado"
+        with st.expander(f"{TIPO_ROTULO.get(p['tipo'], 'Pedido')} nº {p['id']} · "
+                         f"{p['criado_em']:%d/%m/%Y %H:%M} · {rot}"):
             its = itens[itens["solicitacao_id"] == p["id"]]
             tab = pd.DataFrame({
                 "Item": its["item"] + its["novo"].map(lambda x: " (item novo)" if x else ""),
@@ -310,8 +324,17 @@ def render(token: str):
 
     st.title(f"Pedido de compra · {ctx['local_nome']}")
     st.caption(f"Olá, {ctx['gerente']}. Este link é pessoal: não encaminhe a outras pessoas.")
-    aba1, aba2 = st.tabs(["Novo pedido", "Meus pedidos"])
-    with aba1:
-        _aba_novo(ctx)
-    with aba2:
-        _aba_meus(ctx)
+    if ctx["recebe_via_central"]:
+        aba1, aba2, aba3 = st.tabs(["Pedido de compra", "Retirada da Central", "Meus pedidos"])
+        with aba1:
+            _aba_novo(ctx, "compra")
+        with aba2:
+            _aba_novo(ctx, "retirada")
+        with aba3:
+            _aba_meus(ctx)
+    else:
+        aba1, aba3 = st.tabs(["Pedido de compra", "Meus pedidos"])
+        with aba1:
+            _aba_novo(ctx, "compra")
+        with aba3:
+            _aba_meus(ctx)
