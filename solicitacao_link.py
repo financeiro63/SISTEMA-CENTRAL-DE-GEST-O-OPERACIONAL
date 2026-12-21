@@ -1,0 +1,317 @@
+"""Tela PÚBLICA do gerente: acesso só por link com código (sem login).
+O gerente vê apenas a própria unidade. O código do link nunca é guardado em texto: só o hash.
+"""
+import hashlib
+import re
+import unicodedata
+
+import pandas as pd
+import streamlit as st
+from sqlalchemy import text
+
+import db
+import ui
+
+STATUS_ROTULO = {
+    "pendente": "Aguardando análise",
+    "aprovado": "Aprovado",
+    "pedido_na_central": "Será atendido pela Central",
+    "comprado": "Comprado",
+    "entregue": "Entregue",
+    "recusado": "Recusado",
+    "cancelado": "Cancelado",
+}
+MAX_PENDENTES = 10
+MAX_LINHAS = 200
+TOKEN_OK = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
+
+SQL_LINK = """select k.id as link_id, g.id as gerente_id, g.nome as gerente,
+       loc.id as local_id, loc.nome as local_nome, loc.recebe_via_central
+  from gerente_links k
+  join gerente_contatos g on g.id = k.gerente_id
+  join locais loc on loc.id = g.local_id
+ where k.token_hash = :h and k.ativo and g.ativo and loc.ativo"""
+
+SQL_ACESSO = "update gerente_links set ultimo_acesso = now() where id = :id"
+
+SQL_CATALOGO = """select p.id, p.nome, coalesce(p.unidade_compra, p.unidade_medida, 'un') as unidade,
+       coalesce(c.nome, 'Sem categoria') as categoria
+  from produtos p left join categorias c on c.id = p.categoria_id
+ where p.ativo order by p.nome"""
+
+SQL_COMPRAS_UNIDADE = """select distinct on (i.produto_id) i.produto_id, i.valor_unitario, i.unidade_nf,
+       n.data_emissao, count(*) over (partition by i.produto_id) as vezes
+  from nfe_itens i join nfe n on n.id = i.nfe_id
+ where n.unidade_id = :l and i.produto_id is not null
+ order by i.produto_id, n.data_emissao desc, n.id desc"""
+
+SQL_PENDENTES = """select count(*) as n from solicitacoes
+ where gerente_id = :g and status = 'pendente'"""
+
+SQL_INS_SOL = """insert into solicitacoes (local_id, gerente_id, observacao)
+ values (:l, :g, :o) returning id"""
+
+SQL_INS_ITEM = """insert into solicitacao_itens (solicitacao_id, produto_id, quantidade, unidade_compra, ultimo_preco)
+ values (:s, :p, :q, :u, :pr)"""
+
+SQL_INS_NOVO = """insert into solicitacao_itens_novos (solicitacao_id, nome, unidade, observacao)
+ values (:s, :n, :u, :o) returning id"""
+
+SQL_INS_ITEM_NOVO = """insert into solicitacao_itens (solicitacao_id, item_novo_id, quantidade, unidade_compra)
+ values (:s, :i, :q, :u)"""
+
+SQL_MEUS = """select id, status, observacao, resposta, criado_em
+  from solicitacoes where gerente_id = :g order by id desc limit 30"""
+
+SQL_MEUS_ITENS = """select i.solicitacao_id, coalesce(p.nome, n.nome) as item, (n.id is not null) as novo,
+       i.quantidade, i.unidade_compra, i.atendimento, i.qtd_atendida, n.status as status_novo
+  from solicitacao_itens i
+  left join produtos p on p.id = i.produto_id
+  left join solicitacao_itens_novos n on n.id = i.item_novo_id
+ where i.solicitacao_id = any(:ids) order by i.solicitacao_id, i.id"""
+
+SQL_CANCELAR = """update solicitacoes set status = 'cancelado', atualizado_em = now()
+ where id = :id and gerente_id = :g and status = 'pendente' returning id"""
+
+
+def _sem_acento(s: str) -> str:
+    return unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower().strip()
+
+
+def _fmt_qtd(q) -> str:
+    return f"{float(q):g}".replace(".", ",")
+
+
+def _validar_link(token: str):
+    if not TOKEN_OK.match(token or ""):
+        return None
+    h = hashlib.sha256(token.encode()).hexdigest()
+    return db.query_one(SQL_LINK, {"h": h})
+
+
+def _bloqueado(msg: str):
+    st.markdown("### Link inválido ou expirado")
+    st.write(msg)
+    st.stop()
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def _catalogo() -> pd.DataFrame:
+    return db.query(SQL_CATALOGO)
+
+
+@st.cache_data(ttl=120, show_spinner=False)
+def _compras_unidade(local_id: int) -> pd.DataFrame:
+    return db.query(SQL_COMPRAS_UNIDADE, {"l": local_id})
+
+
+def _tabela_itens(local_id: int) -> pd.DataFrame:
+    cat = _catalogo().copy()
+    comp = _compras_unidade(local_id)
+    df = cat.merge(comp, how="left", left_on="id", right_on="produto_id")
+    df["comprou"] = df["produto_id"].notna()
+    df["vezes"] = df["vezes"].fillna(0).astype(int)
+
+    def preco(r):
+        if not r["comprou"] or pd.isna(r["valor_unitario"]):
+            return "—"
+        un = str(r["unidade_nf"]).strip() if pd.notna(r["unidade_nf"]) else ""
+        return f"{ui.moeda(r['valor_unitario'])}" + (f" / {un}" if un else "")
+
+    def data(r):
+        d = r["data_emissao"]
+        return d.strftime("%d/%m/%Y") if pd.notna(d) else "—"
+
+    df["ultimo_valor"] = df.apply(preco, axis=1)
+    df["ultima_compra"] = df.apply(data, axis=1)
+    df["_ord_data"] = pd.to_datetime(df["data_emissao"]).fillna(pd.Timestamp("1900-01-01"))
+    # Itens que a unidade já comprou vêm primeiro (mais recentes antes), depois o resto em ordem alfabética
+    df = df.sort_values(["comprou", "_ord_data", "nome"], ascending=[False, False, True])
+    return df.reset_index(drop=True)
+
+
+def _enviar(ctx, carrinho: dict, novos: list, obs: str, tabela: pd.DataFrame):
+    info = tabela.set_index("id")
+    with db.transacao() as conn:
+        sid = conn.execute(text(SQL_INS_SOL), {"l": ctx["local_id"], "g": ctx["gerente_id"],
+                                               "o": obs or None}).scalar()
+        for pid, qtd in carrinho.items():
+            if pid not in info.index:
+                continue
+            r = info.loc[pid]
+            preco = float(r["valor_unitario"]) if pd.notna(r["valor_unitario"]) else None
+            conn.execute(text(SQL_INS_ITEM), {"s": sid, "p": int(pid), "q": float(qtd),
+                                              "u": r["unidade"], "pr": preco})
+        for n in novos:
+            nid = conn.execute(text(SQL_INS_NOVO), {"s": sid, "n": n["nome"], "u": n["unidade"],
+                                                    "o": n.get("obs") or None}).scalar()
+            conn.execute(text(SQL_INS_ITEM_NOVO), {"s": sid, "i": nid, "q": float(n["qtd"]),
+                                                   "u": n["unidade"]})
+    return sid
+
+
+def _aba_novo(ctx):
+    ss = st.session_state
+    ss.setdefault("_carrinho", {})
+    ss.setdefault("_novos", [])
+    if ss.get("_enviado"):
+        st.success(f"Pedido nº {ss['_enviado']} enviado. Acompanhe na aba **Meus pedidos**.")
+        if st.button("Fazer outro pedido"):
+            ss["_enviado"] = None
+            st.rerun()
+        return
+
+    tabela = _tabela_itens(ctx["local_id"])
+    carrinho: dict = ss["_carrinho"]
+
+    st.caption("Informe a **quantidade** dos itens que precisa e depois clique em **Enviar pedido**. "
+               "Itens que a sua unidade já comprou aparecem primeiro.")
+    c1, c2, c3 = st.columns([3, 2, 2])
+    busca = c1.text_input("Buscar produto", placeholder="Ex.: saco de lixo, cloro, papel...")
+    cats = ["Todas as categorias"] + sorted(tabela["categoria"].unique().tolist())
+    cat = c2.selectbox("Categoria", cats)
+    so_comprados = c3.toggle("Só o que a unidade já comprou", value=False)
+
+    vis = tabela
+    if busca.strip():
+        termos = _sem_acento(busca).split()
+        alvo = vis["nome"].map(_sem_acento)
+        for t in termos:
+            vis = vis[alvo.loc[vis.index].str.contains(re.escape(t), regex=True)]
+    if cat != "Todas as categorias":
+        vis = vis[vis["categoria"] == cat]
+    if so_comprados:
+        vis = vis[vis["comprou"]]
+
+    st.write(f"{len(vis)} produto(s) listado(s)")
+    ed = pd.DataFrame({
+        "_id": vis["id"].astype(int),
+        "Produto": vis["nome"],
+        "Unidade": vis["unidade"],
+        "Último valor pago": vis["ultimo_valor"],
+        "Última compra": vis["ultima_compra"],
+        "Quantidade": [carrinho.get(int(i), 0.0) for i in vis["id"]],
+    }).reset_index(drop=True)
+
+    chave = "ed_" + hashlib.md5(f"{busca}|{cat}|{so_comprados}".encode()).hexdigest()[:10]
+    res = st.data_editor(
+        ed, key=chave, hide_index=True, height=430, width="stretch",
+        disabled=["Produto", "Unidade", "Último valor pago", "Última compra"],
+        column_order=["Produto", "Unidade", "Último valor pago", "Última compra", "Quantidade"],
+        column_config={
+            "Quantidade": st.column_config.NumberColumn("Quantidade", min_value=0.0, max_value=100000.0,
+                                                        step=1.0, format="%g"),
+        },
+    )
+    for _, r in res.iterrows():
+        pid, q = int(r["_id"]), r["Quantidade"]
+        if pd.notna(q) and q > 0:
+            carrinho[pid] = float(q)
+        else:
+            carrinho.pop(pid, None)
+
+    with st.expander("Não achou o item? Peça um item novo"):
+        with st.form("novo_item", clear_on_submit=True):
+            n1, n2, n3 = st.columns([4, 2, 2])
+            nome = n1.text_input("Nome do item (com marca/tamanho, se souber)")
+            un = n2.selectbox("Unidade", ui.UNIDADES_MEDIDA)
+            qtd = n3.number_input("Quantidade", min_value=0.0, step=1.0, value=1.0)
+            obs_n = st.text_input("Observação (opcional)")
+            if st.form_submit_button("Adicionar ao pedido"):
+                nome = (nome or "").strip()
+                existentes = set(tabela["nome"].map(_sem_acento))
+                if len(nome) < 3:
+                    st.warning("Escreva o nome do item.")
+                elif qtd <= 0:
+                    st.warning("Informe a quantidade.")
+                elif _sem_acento(nome) in existentes:
+                    st.warning("Este item já existe na lista acima. Use a busca e informe a quantidade.")
+                elif len(ss["_novos"]) >= 20:
+                    st.warning("Limite de 20 itens novos por pedido.")
+                else:
+                    ss["_novos"].append({"nome": nome[:150], "unidade": un, "qtd": float(qtd),
+                                         "obs": (obs_n or "").strip()[:200]})
+                    st.rerun()
+
+    st.divider()
+    st.subheader("Resumo do pedido")
+    nomes = tabela.set_index("id")
+    linhas = [{"Item": nomes.loc[p, "nome"], "Quantidade": _fmt_qtd(q), "Unidade": nomes.loc[p, "unidade"],
+               "Tipo": "Catálogo"} for p, q in carrinho.items() if p in nomes.index]
+    linhas += [{"Item": n["nome"], "Quantidade": _fmt_qtd(n["qtd"]), "Unidade": n["unidade"],
+                "Tipo": "Item novo (a aprovar)"} for n in ss["_novos"]]
+    if linhas:
+        st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
+        if ss["_novos"]:
+            rem = st.selectbox("Remover item novo", ["—"] + [n["nome"] for n in ss["_novos"]])
+            if rem != "—" and st.button("Remover"):
+                ss["_novos"] = [n for n in ss["_novos"] if n["nome"] != rem]
+                st.rerun()
+    else:
+        st.info("Nenhum item no pedido ainda.")
+
+    obs = st.text_area("Observação para Compras (opcional)", max_chars=500)
+    if st.button("Enviar pedido", type="primary", disabled=not linhas):
+        if len(linhas) > MAX_LINHAS:
+            st.error(f"Máximo de {MAX_LINHAS} itens por pedido.")
+            return
+        pend = db.query_one(SQL_PENDENTES, {"g": ctx["gerente_id"]})["n"]
+        if pend >= MAX_PENDENTES:
+            st.error("Você já tem muitos pedidos aguardando análise. Aguarde Compras responder.")
+            return
+        try:
+            sid = _enviar(ctx, dict(carrinho), list(ss["_novos"]), obs.strip(), tabela)
+        except Exception:
+            st.error("Não foi possível enviar o pedido. Tente de novo; se continuar, avise Compras.")
+            return
+        db.registrar("pedido_enviado", "solicitacoes", sid, f"unidade {ctx['local_nome']}")
+        ss["_carrinho"], ss["_novos"], ss["_enviado"] = {}, [], sid
+        st.rerun()
+
+
+def _aba_meus(ctx):
+    meus = db.query(SQL_MEUS, {"g": ctx["gerente_id"]})
+    if meus.empty:
+        st.info("Você ainda não enviou pedidos.")
+        return
+    itens = db.query(SQL_MEUS_ITENS, {"ids": [int(i) for i in meus["id"]]})
+    meus["criado_em"] = pd.to_datetime(meus["criado_em"], utc=True).dt.tz_convert("America/Sao_Paulo")
+    for _, p in meus.iterrows():
+        rot = STATUS_ROTULO.get(p["status"], p["status"])
+        with st.expander(f"Pedido nº {p['id']} · {p['criado_em']:%d/%m/%Y %H:%M} · {rot}"):
+            its = itens[itens["solicitacao_id"] == p["id"]]
+            tab = pd.DataFrame({
+                "Item": its["item"] + its["novo"].map(lambda x: " (item novo)" if x else ""),
+                "Quantidade": its["quantidade"].map(_fmt_qtd),
+                "Unidade": its["unidade_compra"],
+                "Atendimento": its["atendimento"].map({"central": "Central", "compra": "Compra"}).fillna("—"),
+            })
+            st.dataframe(tab, hide_index=True, width="stretch")
+            if p["observacao"]:
+                st.caption(f"Sua observação: {p['observacao']}")
+            if p["resposta"]:
+                st.info(f"Resposta de Compras: {p['resposta']}")
+            if p["status"] == "pendente" and st.button("Cancelar este pedido", key=f"canc_{p['id']}"):
+                if db.execute(SQL_CANCELAR, {"id": int(p["id"]), "g": ctx["gerente_id"]}):
+                    db.registrar("pedido_cancelado", "solicitacoes", int(p["id"]), "cancelado pelo gerente")
+                st.rerun()
+
+
+def render(token: str):
+    st.markdown("<style>[data-testid='stSidebar'],[data-testid='stSidebarCollapsedControl'],"
+                "[data-testid='collapsedControl']{display:none}</style>", unsafe_allow_html=True)
+    ctx = _validar_link(token)
+    if ctx is None:
+        _bloqueado("Peça um novo link para o setor de Compras.")
+    ctx = dict(ctx)
+    if not st.session_state.get("_acesso_ok"):
+        db.execute(SQL_ACESSO, {"id": ctx["link_id"]})
+        st.session_state["_acesso_ok"] = True
+
+    st.title(f"Pedido de compra · {ctx['local_nome']}")
+    st.caption(f"Olá, {ctx['gerente']}. Este link é pessoal: não encaminhe a outras pessoas.")
+    aba1, aba2 = st.tabs(["Novo pedido", "Meus pedidos"])
+    with aba1:
+        _aba_novo(ctx)
+    with aba2:
+        _aba_meus(ctx)
