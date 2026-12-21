@@ -8,7 +8,8 @@ st.set_page_config(page_title="Gestão Operacional · Manta", page_icon=":materi
 import auth  # noqa: E402
 import db  # noqa: E402
 import ui  # noqa: E402
-from telas import backup, conta, dashboard, fornecedores, itens, notas, produtos, unidades, usuarios  # noqa: E402
+from telas import (backup, conta, dashboard, fornecedores, itens, links_gerentes, notas, produtos,  # noqa: E402
+                   solicitacao_link, unidades, usuarios)
 
 ui.aplicar_estilo()
 
@@ -21,6 +22,12 @@ except Exception as erro:
              "(seção [database]) e se o schema.sql foi executado no Supabase.")
     with st.expander("Detalhe técnico"):
         st.code(type(erro).__name__ + ": " + str(erro)[:500])
+    st.stop()
+
+# ---- Link público do gerente (sem login): ?t=<código> ----------------------
+_codigo_link = st.query_params.get("t")
+if _codigo_link:
+    solicitacao_link.render(str(_codigo_link))
     st.stop()
 
 # ---- Login -------------------------------------------------------------
@@ -62,6 +69,9 @@ paginas = {
 }
 if usuario["perfil"] == "gerente":
     paginas["Cadastros"] = [paginas["Cadastros"][1]]  # gerente só consulta produtos
+if usuario["perfil"] in ("gestor", "compras"):
+    paginas["Compras"].append(P(links_gerentes.render, title="Links dos gerentes",
+                                icon=":material/link:", url_path="links"))
 
 admin = [P(conta.render, title="Minha conta", icon=":material/person:", url_path="conta")]
 if usuario["perfil"] == "gestor":
