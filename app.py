@@ -9,7 +9,7 @@ import auth  # noqa: E402
 import db  # noqa: E402
 import ui  # noqa: E402
 from telas import (backup, conta, dashboard, fornecedores, itens, links_gerentes, notas, produtos,  # noqa: E402
-                   solicitacao_link, unidades, usuarios)
+                   solicitacao_link, solicitacoes, unidades, usuarios)
 
 ui.aplicar_estilo()
 
@@ -70,6 +70,10 @@ paginas = {
 if usuario["perfil"] == "gerente":
     paginas["Cadastros"] = [paginas["Cadastros"][1]]  # gerente só consulta produtos
 if usuario["perfil"] in ("gestor", "compras"):
+    _pend = solicitacoes.contagem()
+    paginas["Compras"].append(P(solicitacoes.render,
+                                title="Pedidos" + (f" ({_pend})" if _pend else ""),
+                                icon=":material/inbox:", url_path="pedidos"))
     paginas["Compras"].append(P(links_gerentes.render, title="Links dos gerentes",
                                 icon=":material/link:", url_path="links"))
 
