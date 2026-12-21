@@ -26,7 +26,7 @@ MAX_PENDENTES = 10
 MAX_LINHAS = 200
 TOKEN_OK = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
 
-SQL_LINK = """select k.id as link_id, g.id as gerente_id, g.nome as gerente,
+SQL_LINK = """select k.id as link_id, k.escopo, g.id as gerente_id, g.nome as gerente,
        loc.id as local_id, loc.nome as local_nome, loc.recebe_via_central
   from gerente_links k
   join gerente_contatos g on g.id = k.gerente_id
@@ -62,7 +62,23 @@ SQL_INS_ITEM_NOVO = """insert into solicitacao_itens (solicitacao_id, item_novo_
  values (:s, :i, :q, :u)"""
 
 SQL_MEUS = """select id, tipo, status, observacao, resposta, criado_em
-  from solicitacoes where gerente_id = :g order by id desc limit 30"""
+  from solicitacoes where gerente_id = :g and tipo = :t order by id desc limit 30"""
+
+# Retirada: só o que existe em estoque na Central para esta unidade (saldo menos o já reservado)
+SQL_ESTOQUE_INICIADO = "select count(*) as n from estoque_contagens where unidade_id = :l"
+
+SQL_DISPONIVEL = """select p.id, p.nome, coalesce(c.nome, 'Sem categoria') as categoria,
+       p.unidade_medida as unidade, (v.saldo - v.reservado)::float as disponivel
+  from vw_estoque_unidade v
+  join produtos p on p.id = v.produto_id and p.ativo
+  left join categorias c on c.id = p.categoria_id
+ where v.unidade_id = :l and (v.saldo - v.reservado) > 0
+ order by p.nome"""
+
+SQL_DISP_UM = """select (saldo - reservado)::float as d from vw_estoque_unidade
+ where unidade_id = :l and produto_id = :p"""
+
+SQL_TRAVA = "select pg_advisory_xact_lock(:k)"
 
 SQL_MEUS_ITENS = """select i.solicitacao_id, coalesce(p.nome, n.nome) as item, (n.id is not null) as novo,
        i.quantidade, i.unidade_compra, i.atendimento, i.qtd_atendida, n.status as status_novo
@@ -280,8 +296,141 @@ def _aba_novo(ctx, tipo: str):
         st.rerun()
 
 
-def _aba_meus(ctx):
-    meus = db.query(SQL_MEUS, {"g": ctx["gerente_id"]})
+class _SaldoMudou(Exception):
+    def __init__(self, itens):
+        super().__init__("saldo mudou")
+        self.itens = itens
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def _disponivel(local_id: int) -> pd.DataFrame:
+    return db.query(SQL_DISPONIVEL, {"l": local_id})
+
+
+def _enviar_retirada(ctx, carrinho: dict, obs: str, tabela: pd.DataFrame):
+    """Confere o saldo DE NOVO dentro da transação (com trava por unidade) antes de gravar."""
+    info = tabela.set_index("id")
+    with db.transacao() as conn:
+        conn.execute(text(SQL_TRAVA), {"k": 9100000 + int(ctx["local_id"])})
+        faltam = []
+        for pid, qtd in carrinho.items():
+            d = conn.execute(text(SQL_DISP_UM), {"l": ctx["local_id"], "p": int(pid)}).scalar()
+            if d is None or float(qtd) > float(d) + 1e-9:
+                faltam.append(info.loc[pid, "nome"] if pid in info.index else str(pid))
+        if faltam:
+            raise _SaldoMudou(faltam)
+        sid = conn.execute(text(SQL_INS_SOL), {"l": ctx["local_id"], "g": ctx["gerente_id"],
+                                               "t": "retirada", "o": obs or None}).scalar()
+        for pid, qtd in carrinho.items():
+            conn.execute(text(SQL_INS_ITEM), {"s": sid, "p": int(pid), "q": float(qtd),
+                                              "u": info.loc[pid, "unidade"], "pr": None, "a": "central"})
+    return sid
+
+
+def _aba_retirada(ctx):
+    ss = st.session_state
+    kc, ke = "_carrinho_retirada", "_enviado_retirada"
+    ss.setdefault(kc, {})
+    if ss.get(ke):
+        st.success(f"Retirada nº {ss[ke]} enviada. Acompanhe na aba **Meus pedidos**.")
+        if st.button("Fazer outra retirada", key="outra_ret"):
+            ss[ke] = None
+            st.rerun()
+        return
+    if db.query_one(SQL_ESTOQUE_INICIADO, {"l": ctx["local_id"]})["n"] == 0:
+        st.info("O estoque da sua unidade ainda não foi iniciado. Fale com o setor de Compras.")
+        return
+
+    tabela = _disponivel(ctx["local_id"])
+    carrinho: dict = ss[kc]
+    st.caption("Estes são os itens da sua unidade que estão **disponíveis na Central**. Informe a quantidade que "
+               "vai retirar e clique em **Enviar retirada**. Compras vai separar e avisar.")
+    if tabela.empty:
+        st.info("Não há material da sua unidade disponível na Central no momento.")
+        return
+    c1, c2 = st.columns([3, 2])
+    busca = c1.text_input("Buscar produto", placeholder="Ex.: saco de lixo, cloro, papel...", key="busca_ret")
+    cats = ["Todas as categorias"] + sorted(tabela["categoria"].unique().tolist())
+    cat = c2.selectbox("Categoria", cats, key="cat_ret")
+    vis = tabela
+    if busca.strip():
+        alvo = vis["nome"].map(_sem_acento)
+        for t in _sem_acento(busca).split():
+            vis = vis[alvo.loc[vis.index].str.contains(re.escape(t), regex=True)]
+    if cat != "Todas as categorias":
+        vis = vis[vis["categoria"] == cat]
+
+    st.write(f"{len(vis)} produto(s) disponível(is)")
+    ed = pd.DataFrame({
+        "_id": vis["id"].astype(int),
+        "Produto": vis["nome"],
+        "Unidade": vis["unidade"],
+        "Disponível": vis["disponivel"],
+        "Quantidade": [carrinho.get(int(i), 0.0) for i in vis["id"]],
+    }).reset_index(drop=True)
+    chave = "ed_ret_" + hashlib.md5(f"{busca}|{cat}".encode()).hexdigest()[:10]
+    res = st.data_editor(
+        ed, key=chave, hide_index=True, height=430, width="stretch",
+        disabled=["Produto", "Unidade", "Disponível"],
+        column_order=["Produto", "Unidade", "Disponível", "Quantidade"],
+        column_config={
+            "Disponível": st.column_config.NumberColumn("Disponível", format="%g"),
+            "Quantidade": st.column_config.NumberColumn("Quantidade", min_value=0.0, max_value=100000.0,
+                                                        step=1.0, format="%g"),
+        },
+    )
+    for _, r in res.iterrows():
+        pid, q = int(r["_id"]), r["Quantidade"]
+        if pd.notna(q) and q > 0:
+            carrinho[pid] = float(q)
+        else:
+            carrinho.pop(pid, None)
+
+    st.divider()
+    st.subheader("Resumo da retirada")
+    info = tabela.set_index("id")
+    linhas, acima = [], []
+    for p, q in carrinho.items():
+        if p not in info.index:
+            continue
+        if q > float(info.loc[p, "disponivel"]) + 1e-9:
+            acima.append(info.loc[p, "nome"])
+        linhas.append({"Item": info.loc[p, "nome"], "Quantidade": _fmt_qtd(q), "Unidade": info.loc[p, "unidade"],
+                       "Disponível": _fmt_qtd(info.loc[p, "disponivel"])})
+    if linhas:
+        st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
+    else:
+        st.info("Nenhum item na retirada ainda.")
+    if acima:
+        st.error("A quantidade é maior que a disponível em: " + "; ".join(acima) + ". Corrija para continuar.")
+
+    obs = st.text_area("Observação para Compras (opcional)", max_chars=500, key="obs_ret")
+    if st.button("Enviar retirada", type="primary", disabled=not linhas or bool(acima), key="env_ret"):
+        if len(linhas) > MAX_LINHAS:
+            st.error(f"Máximo de {MAX_LINHAS} itens por pedido.")
+            return
+        pend = db.query_one(SQL_PENDENTES, {"g": ctx["gerente_id"]})["n"]
+        if pend >= MAX_PENDENTES:
+            st.error("Você já tem muitos pedidos aguardando análise. Aguarde Compras responder.")
+            return
+        try:
+            sid = _enviar_retirada(ctx, dict(carrinho), obs.strip(), tabela)
+        except _SaldoMudou as e:
+            _disponivel.clear()
+            st.error("O saldo mudou e não há quantidade suficiente de: " + "; ".join(e.itens) +
+                     ". A lista foi atualizada. Confira as quantidades e envie de novo.")
+            return
+        except Exception:
+            st.error("Não foi possível enviar a retirada. Tente de novo; se continuar, avise Compras.")
+            return
+        db.registrar("pedido_enviado", "solicitacoes", sid, f"retirada · unidade {ctx['local_nome']}")
+        _disponivel.clear()
+        ss[kc], ss[ke] = {}, sid
+        st.rerun()
+
+
+def _aba_meus(ctx, tipo: str = "compra"):
+    meus = db.query(SQL_MEUS, {"g": ctx["gerente_id"], "t": tipo})
     if meus.empty:
         st.info("Você ainda não enviou pedidos.")
         return
@@ -322,19 +471,22 @@ def render(token: str):
         db.execute(SQL_ACESSO, {"id": ctx["link_id"]})
         st.session_state["_acesso_ok"] = True
 
+    if ctx["escopo"] == "retirada":
+        if not ctx["recebe_via_central"]:
+            _bloqueado("Esta unidade não retira material da Central.")
+        st.title(f"Retirada de material · {ctx['local_nome']}")
+        st.caption(f"Olá, {ctx['gerente']}. Este link é pessoal: não encaminhe a outras pessoas.")
+        aba1, aba2 = st.tabs(["Retirada da Central", "Minhas retiradas"])
+        with aba1:
+            _aba_retirada(ctx)
+        with aba2:
+            _aba_meus(ctx, "retirada")
+        return
+
     st.title(f"Pedido de compra · {ctx['local_nome']}")
     st.caption(f"Olá, {ctx['gerente']}. Este link é pessoal: não encaminhe a outras pessoas.")
-    if ctx["recebe_via_central"]:
-        aba1, aba2, aba3 = st.tabs(["Pedido de compra", "Retirada da Central", "Meus pedidos"])
-        with aba1:
-            _aba_novo(ctx, "compra")
-        with aba2:
-            _aba_novo(ctx, "retirada")
-        with aba3:
-            _aba_meus(ctx)
-    else:
-        aba1, aba3 = st.tabs(["Pedido de compra", "Meus pedidos"])
-        with aba1:
-            _aba_novo(ctx, "compra")
-        with aba3:
-            _aba_meus(ctx)
+    aba1, aba2 = st.tabs(["Pedido de compra", "Meus pedidos"])
+    with aba1:
+        _aba_novo(ctx, "compra")
+    with aba2:
+        _aba_meus(ctx, "compra")

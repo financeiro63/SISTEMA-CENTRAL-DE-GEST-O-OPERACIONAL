@@ -25,10 +25,13 @@ SQL_PEDIDOS = """select s.id, s.tipo, s.status, s.observacao, s.resposta, s.cria
  order by (s.status = 'pendente') desc, s.id desc limit 100"""
 
 SQL_ITENS = """select i.id, coalesce(p.nome, n.nome) as item, (n.id is not null) as novo, n.status as status_novo,
-       i.quantidade, i.unidade_compra, i.atendimento, i.qtd_atendida
+       i.quantidade, i.unidade_compra, i.atendimento, i.qtd_atendida,
+       case when i.produto_id is null then null else coalesce(v.saldo, 0)::float end as saldo
   from solicitacao_itens i
+  join solicitacoes s on s.id = i.solicitacao_id
   left join produtos p on p.id = i.produto_id
   left join solicitacao_itens_novos n on n.id = i.item_novo_id
+  left join vw_estoque_unidade v on v.unidade_id = s.local_id and v.produto_id = i.produto_id
  where i.solicitacao_id = :s order by i.id"""
 
 SQL_SALVAR_ITEM = """update solicitacao_itens set atendimento = :a, qtd_atendida = :q
@@ -39,6 +42,21 @@ SQL_STATUS = """update solicitacoes set status = :st, resposta = coalesce(:r, re
  where id = :id and status = any(:de) returning id"""
 
 SQL_ITENS_CENTRAL = "update solicitacao_itens set atendimento = 'central' where solicitacao_id = :s"
+
+# Entrega pela Central: confere o saldo antes (com trava por unidade, para dois pedidos não levarem o mesmo material)
+SQL_PEDIDO_LOCAL = "select local_id from solicitacoes where id = :id"
+SQL_TRAVA = "select pg_advisory_xact_lock(:k)"
+SQL_FALTA = """select coalesce(p.nome, '?') as item,
+       (coalesce(i.qtd_atendida, i.quantidade) * case when lower(btrim(coalesce(i.unidade_compra, ''))) = lower(btrim(coalesce(p.unidade_compra, '')))
+                                                      then p.fator_conversao else 1 end)::float as qtd,
+       coalesce(v.saldo, 0)::float as saldo
+  from solicitacao_itens i
+  join solicitacoes s on s.id = i.solicitacao_id
+  join produtos p on p.id = i.produto_id
+  left join vw_estoque_unidade v on v.unidade_id = s.local_id and v.produto_id = i.produto_id
+ where i.solicitacao_id = :s and i.atendimento = 'central'
+   and coalesce(i.qtd_atendida, i.quantidade) * case when lower(btrim(coalesce(i.unidade_compra, ''))) = lower(btrim(coalesce(p.unidade_compra, '')))
+                                                     then p.fator_conversao else 1 end > coalesce(v.saldo, 0)"""
 
 SQL_NOVOS = """select n.id, n.nome, n.unidade, n.observacao, n.solicitacao_id, s.criado_em,
        l.nome as unidade_loc, coalesce(g.nome, '—') as gerente
@@ -81,14 +99,23 @@ def _q(q) -> str:
 
 
 def _mudar_status(pid: int, novo: str, resposta: str | None, usuario: dict, central_itens: bool = False):
+    """Devolve ("ok", None), ("mudou", None) ou ("falta", [textos]) quando falta saldo na Central."""
     with db.transacao() as conn:
+        if novo == "entregue":
+            loc = conn.execute(text(SQL_PEDIDO_LOCAL), {"id": pid}).scalar()
+            if loc is not None:
+                conn.execute(text(SQL_TRAVA), {"k": 9100000 + int(loc)})
+                falta = conn.execute(text(SQL_FALTA), {"s": pid}).mappings().all()
+                if falta:
+                    return "falta", [f"{f['item']} (pede {_q(f['qtd'])}, saldo {_q(f['saldo'])})" for f in falta]
         ok = conn.execute(text(SQL_STATUS), {"st": novo, "r": resposta or None, "u": usuario["nome"],
                                              "id": pid, "de": DE[novo]}).first()
         if ok and central_itens:
             conn.execute(text(SQL_ITENS_CENTRAL), {"s": pid})
     if ok:
         db.registrar("pedido_" + novo, "solicitacoes", pid, f"por {usuario['nome']}")
-    return bool(ok)
+        return "ok", None
+    return "mudou", None
 
 
 def _bloco_pedido(p, usuario: dict):
@@ -109,13 +136,16 @@ def _bloco_pedido(p, usuario: dict):
         "Unidade": itens["unidade_compra"],
         "Atendimento": itens["atendimento"].fillna("").map({"central": "Central", "compra": "Compra"}).fillna(""),
         "Qtd atendida": itens["qtd_atendida"],
+        "Saldo na Central": itens["saldo"],
     })
+    colunas = ["Item", "Pedido", "Unidade", "Atendimento", "Qtd atendida"] + (["Saldo na Central"] if central_ok else [])
     opcoes = ["", "Compra", "Central"] if central_ok else ["", "Compra"]
     ed = st.data_editor(
         tab, key=f"it_{pid}", hide_index=True, width="stretch",
-        disabled=True if not aberto else ["Item", "Pedido", "Unidade"],
-        column_order=["Item", "Pedido", "Unidade", "Atendimento", "Qtd atendida"],
+        disabled=True if not aberto else ["Item", "Pedido", "Unidade", "Saldo na Central"],
+        column_order=colunas,
         column_config={
+            "Saldo na Central": st.column_config.NumberColumn("Saldo na Central", format="%g"),
             "Atendimento": st.column_config.SelectboxColumn("Atendimento", options=opcoes),
             "Qtd atendida": st.column_config.NumberColumn("Qtd atendida", min_value=0.0, step=1.0, format="%g"),
         })
@@ -156,10 +186,16 @@ def _bloco_pedido(p, usuario: dict):
         if cols[i % 4].button(rot, key=f"ac_{pid}_{novo}", type=tipo_btn):
             if novo == "recusado" and not resp.strip():
                 st.error("Para recusar, escreva a resposta ao gerente.")
-            elif _mudar_status(pid, novo, resp.strip(), usuario, central_itens=central):
-                st.rerun()
             else:
-                st.error("O pedido mudou de situação (outro usuário ou cancelado). Atualize a página.")
+                res, det = _mudar_status(pid, novo, resp.strip(), usuario, central_itens=central)
+                if res == "ok":
+                    st.rerun()
+                elif res == "falta":
+                    st.error("Não há saldo suficiente na Central para entregar: " + "; ".join(det) +
+                             ". Ajuste a **Qtd atendida** e salve, corrija o estoque (menu Estoque) ou "
+                             "troque o atendimento do item para Compra.")
+                else:
+                    st.error("O pedido mudou de situação (outro usuário ou cancelado). Atualize a página.")
 
 
 def _aba_pedidos(usuario: dict):
