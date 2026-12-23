@@ -30,7 +30,7 @@ html, body, .stApp {{ font-family: 'Manrope', 'Inter', 'Segoe UI', sans-serif; }
 footer {{ visibility: hidden; }}
 
 /* ---- área principal ---- */
-.block-container {{ padding-top: 1.8rem; padding-bottom: 3rem; max-width: 1400px; }}
+.block-container {{ padding-top: 4.6rem; padding-bottom: 3rem; max-width: 1400px; }}
 h1, h2, h3 {{ color:{MARINHO}; letter-spacing:-.01em; }}
 /* st.title das telas que ainda não usam o cabeçalho novo ficam no mesmo padrão */
 .stApp h1 {{ font-size:1.65rem !important; font-weight:700 !important; line-height:1.15 !important;
@@ -127,7 +127,7 @@ button[kind="primary"]:hover {{ background:{AZUL_ESCURO}; border-color:{AZUL_ESC
 
 /* ---- celular ---- */
 @media (max-width: 640px) {{
-    .block-container {{ padding:1rem .8rem 2rem .8rem; }}
+    .block-container {{ padding:4.2rem .8rem 2rem .8rem; }}
     .pg-head .t, .stApp h1 {{ font-size:1.3rem !important; }}
     .card {{ min-height:0; }}
     .card .valor {{ font-size:1.35rem; }}
