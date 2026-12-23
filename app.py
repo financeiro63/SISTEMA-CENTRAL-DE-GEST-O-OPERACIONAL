@@ -3,7 +3,11 @@ Arquivo principal: login, menu e navegação.
 """
 import streamlit as st
 
-st.set_page_config(page_title="Gestão Operacional · Manta", page_icon=":material/pool:", layout="wide")
+from pathlib import Path  # noqa: E402
+
+_icone = Path(__file__).parent / "assets" / "favicon.png"
+st.set_page_config(page_title="Gestão Operacional · Manta",
+                   page_icon=str(_icone) if _icone.exists() else ":material/pool:", layout="wide")
 
 import auth  # noqa: E402
 import db  # noqa: E402
@@ -61,22 +65,21 @@ paginas = {
     "Principal": [P(dashboard.render, title="Dashboard", icon=":material/dashboard:", default=True)],
     "Compras": [P(notas.render, title="Notas Fiscais", icon=":material/receipt_long:", url_path="notas"),
                 P(itens.render, title="Itens comprados", icon=":material/shopping_cart:", url_path="itens")],
-    "Cadastros": [
-        P(unidades.render, title="Unidades", icon=":material/apartment:", url_path="unidades"),
-        P(produtos.render, title="Produtos", icon=":material/inventory_2:", url_path="produtos"),
-        P(fornecedores.render, title="Fornecedores", icon=":material/local_shipping:", url_path="fornecedores"),
-    ],
 }
-if usuario["perfil"] == "gerente":
-    paginas["Cadastros"] = [paginas["Cadastros"][1]]  # gerente só consulta produtos
 if usuario["perfil"] in ("gestor", "compras"):
     _pend = solicitacoes.contagem()
-    paginas["Compras"].append(P(estoque.render, title="Estoque", icon=":material/warehouse:", url_path="estoque"))
-    paginas["Compras"].append(P(solicitacoes.render,
-                                title="Pedidos" + (f" ({_pend})" if _pend else ""),
-                                icon=":material/inbox:", url_path="pedidos"))
-    paginas["Compras"].append(P(links_gerentes.render, title="Links dos gerentes",
-                                icon=":material/link:", url_path="links"))
+    paginas["Estoque e pedidos"] = [
+        P(estoque.render, title="Estoque", icon=":material/warehouse:", url_path="estoque"),
+        P(solicitacoes.render, title="Pedidos" + (f" ({_pend})" if _pend else ""),
+          icon=":material/inbox:", url_path="pedidos"),
+        P(links_gerentes.render, title="Links dos gerentes", icon=":material/link:", url_path="links"),
+    ]
+_cadastros = [
+    P(unidades.render, title="Unidades", icon=":material/apartment:", url_path="unidades"),
+    P(produtos.render, title="Produtos", icon=":material/inventory_2:", url_path="produtos"),
+    P(fornecedores.render, title="Fornecedores", icon=":material/local_shipping:", url_path="fornecedores"),
+]
+paginas["Cadastros"] = [_cadastros[1]] if usuario["perfil"] == "gerente" else _cadastros  # gerente só consulta produtos
 
 admin = [P(conta.render, title="Minha conta", icon=":material/person:", url_path="conta")]
 if usuario["perfil"] == "gestor":
@@ -94,5 +97,9 @@ with st.sidebar:
         + "</div></div>", unsafe_allow_html=True)
     if st.button("Sair", width="stretch", icon=":material/logout:"):
         auth.sair()
+
+_logo = ui.caminho_asset("logo_marca_amarela.png")
+if _logo:
+    st.logo(_logo, size="large")
 
 st.navigation(paginas).run()

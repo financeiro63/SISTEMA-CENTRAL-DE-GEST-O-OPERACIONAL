@@ -1,5 +1,7 @@
 """Componentes visuais e utilidades comuns."""
+import base64
 import re
+from pathlib import Path
 
 import pandas as pd
 
@@ -8,8 +10,16 @@ import streamlit as st
 import auth
 import db
 
-AZUL = "#0B4F9C"
-AMARELO = "#F5C400"
+# Paleta da marca Manta (tirada da logo)
+AZUL = "#2A6CB6"        # azul da marca
+AZUL_ESCURO = "#1F5594"
+MARINHO = "#0A2540"     # barra lateral e títulos
+AMARELO = "#FFD90A"     # amarelo da marca (usar como destaque, nunca como cor de texto)
+VERDE = "#1E8E5A"
+VERMELHO = "#C8372D"
+CINZA = "#6B7A90"
+
+ASSETS = Path(__file__).parent / "assets"
 
 UNIDADES_MEDIDA = ["un", "cx", "pct", "fd", "rl", "par", "kit", "l", "ml", "kg", "g", "m", "galão", "frasco", "balde"]
 
@@ -17,24 +27,28 @@ CSS = f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 html, body, .stApp {{ font-family: 'Inter', 'Segoe UI', sans-serif; }}
+footer {{ visibility: hidden; }}
 
 /* ---- área principal ---- */
-.block-container {{ padding-top: 2rem; padding-bottom: 3rem; max-width: 1400px; }}
-h1, h2, h3 {{ color:#0A2540; letter-spacing:-.01em; }}
+.block-container {{ padding-top: 1.8rem; padding-bottom: 3rem; max-width: 1400px; }}
+h1, h2, h3 {{ color:{MARINHO}; letter-spacing:-.01em; }}
+/* st.title das telas que ainda não usam o cabeçalho novo ficam no mesmo padrão */
+.stApp h1 {{ font-size:1.65rem !important; font-weight:700 !important; line-height:1.15 !important;
+            padding:0 0 .8rem 0 !important; margin-bottom:1rem; border-bottom:1px solid #E1E8F2; }}
 h3 {{ font-size:1.05rem !important; font-weight:700 !important; margin-top:1.4rem; }}
-[data-testid="stCaptionContainer"] {{ color:#6B7A90; }}
+[data-testid="stCaptionContainer"] {{ color:{CINZA}; }}
 
 /* ---- cabeçalho de página ---- */
-.pg-head {{ display:flex; align-items:flex-end; justify-content:space-between;
-           margin:0 0 1.2rem 0; padding-bottom:.9rem; border-bottom:1px solid #E3EAF4; }}
-.pg-head .t {{ font-size:1.65rem; font-weight:700; color:#0A2540; line-height:1.1; }}
-.pg-head .s {{ font-size:.85rem; color:#6B7A90; margin-top:.3rem; }}
-.pg-head .tag {{ font-size:.72rem; font-weight:600; color:#0B4F9C; background:#E6EFFB;
-                border-radius:999px; padding:.25rem .7rem; }}
+.pg-head {{ display:flex; align-items:flex-end; justify-content:space-between; gap:1rem;
+           margin:0 0 1.2rem 0; padding-bottom:.9rem; border-bottom:1px solid #E1E8F2; }}
+.pg-head .t {{ font-size:1.65rem; font-weight:700; color:{MARINHO}; line-height:1.1; }}
+.pg-head .s {{ font-size:.85rem; color:{CINZA}; margin-top:.3rem; }}
+.pg-head .tag {{ font-size:.72rem; font-weight:600; color:{AZUL_ESCURO}; background:#E4EEFA;
+                border-radius:999px; padding:.25rem .7rem; white-space:nowrap; }}
 
 /* ---- cartões de indicador ---- */
 .card {{
-    background:#FFFFFF; border:1px solid #E3EAF4; border-radius:12px;
+    background:#FFFFFF; border:1px solid #E1E8F2; border-radius:12px;
     padding:1rem 1.1rem; margin-bottom:.8rem; min-height:104px;
     box-shadow:0 1px 2px rgba(10,37,64,.04), 0 4px 12px rgba(10,37,64,.04);
     position:relative;
@@ -43,29 +57,55 @@ h3 {{ font-size:1.05rem !important; font-weight:700 !important; margin-top:1.4re
                 border-radius:0 4px 4px 0; background:{AZUL}; }}
 .card.alerta {{ background:#FFFBEA; border-color:#F6E3A1; }}
 .card.alerta::before {{ background:{AMARELO}; }}
+.card.ok::before {{ background:{VERDE}; }}
+.card.perigo {{ background:#FDF2F1; border-color:#F3C9C5; }}
+.card.perigo::before {{ background:{VERMELHO}; }}
 .card.inativo {{ background:#F7F9FC; box-shadow:none; opacity:.7; }}
 .card.inativo::before {{ background:#C9D2DF; }}
-.card .rotulo {{ font-size:.74rem; font-weight:600; color:#6B7A90; text-transform:uppercase; letter-spacing:.04em; }}
-.card .valor {{ font-size:1.65rem; font-weight:700; color:#0A2540; margin-top:.15rem; }}
-.card .nota {{ font-size:.76rem; color:#6B7A90; margin-top:.1rem; }}
+.card .rotulo {{ font-size:.74rem; font-weight:600; color:{CINZA}; text-transform:uppercase; letter-spacing:.04em; }}
+.card .valor {{ font-size:1.65rem; font-weight:700; color:{MARINHO}; margin-top:.15rem; }}
+.card .nota {{ font-size:.76rem; color:{CINZA}; margin-top:.1rem; }}
+.card .nota.up {{ color:{VERDE}; font-weight:600; }}
+.card .nota.down {{ color:{VERMELHO}; font-weight:600; }}
+
+/* ---- faixas de aviso ---- */
+.aviso {{ display:flex; align-items:center; gap:.6rem; border-radius:10px; padding:.6rem .9rem;
+         margin-bottom:.5rem; font-size:.88rem; border:1px solid; }}
+.aviso.info {{ background:#EEF4FC; border-color:#CFE0F5; color:{AZUL_ESCURO}; }}
+.aviso.alerta {{ background:#FFFBEA; border-color:#F6E3A1; color:#7A5B00; }}
+.aviso.perigo {{ background:#FDF2F1; border-color:#F3C9C5; color:#8E2A22; }}
+.aviso.ok {{ background:#EDF8F2; border-color:#BFE3CF; color:#16623F; }}
+
+/* ---- etiquetas de status ---- */
+.badge {{ display:inline-block; font-size:.72rem; font-weight:600; padding:.15rem .6rem;
+         border-radius:999px; line-height:1.4; }}
+.badge.azul {{ background:#E4EEFA; color:{AZUL_ESCURO}; }}
+.badge.verde {{ background:#E3F4EB; color:#16623F; }}
+.badge.amarelo {{ background:#FFF4C2; color:#7A5B00; }}
+.badge.vermelho {{ background:#FBE4E1; color:#8E2A22; }}
+.badge.cinza {{ background:#EDF1F6; color:#4A5A70; }}
+
+/* ---- abas ---- */
+[data-baseweb="tab-list"] {{ gap:.25rem; border-bottom:1px solid #E1E8F2; }}
+[data-baseweb="tab"] {{ font-weight:600; padding:.55rem 1rem; }}
+[data-baseweb="tab-highlight"] {{ background-color:{AZUL}; height:3px; }}
 
 /* ---- blocos com borda (gráficos, tabelas) ---- */
 [data-testid="stVerticalBlockBorderWrapper"] {{ background:#FFFFFF; border-radius:12px;
     box-shadow:0 1px 2px rgba(10,37,64,.04); }}
-[data-testid="stDataFrame"] {{ border:1px solid #E3EAF4; border-radius:10px; overflow:hidden; }}
-[data-testid="stExpander"] {{ background:#FFFFFF; border:1px solid #E3EAF4 !important; border-radius:10px; }}
-[data-testid="stForm"] {{ background:#FFFFFF; border:1px solid #E3EAF4; border-radius:12px;
+[data-testid="stDataFrame"] {{ border:1px solid #E1E8F2; border-radius:10px; overflow:hidden; }}
+[data-testid="stExpander"] {{ background:#FFFFFF; border:1px solid #E1E8F2 !important; border-radius:10px; }}
+[data-testid="stForm"] {{ background:#FFFFFF; border:1px solid #E1E8F2; border-radius:12px;
     box-shadow:0 4px 18px rgba(10,37,64,.06); }}
+[data-testid="stMetric"] {{ background:#FFFFFF; border:1px solid #E1E8F2; border-radius:12px; padding:.8rem 1rem; }}
 .stButton > button, .stDownloadButton > button {{ border-radius:8px; font-weight:600; }}
 button[kind="primary"] {{ background:{AZUL}; border-color:{AZUL}; }}
+button[kind="primary"]:hover {{ background:{AZUL_ESCURO}; border-color:{AZUL_ESCURO}; }}
 
 /* ---- barra lateral ---- */
 [data-testid="stSidebar"] {{ border-right:0; }}
-[data-testid="stSidebarNav"]::before {{
-    content:"MANTA  ·  Gestão Operacional"; display:block; color:#FFFFFF; font-weight:700;
-    font-size:1rem; letter-spacing:.02em; padding:.9rem 1rem .8rem 1rem; margin-bottom:.4rem;
-    border-bottom:3px solid {AMARELO};
-}}
+[data-testid="stSidebarHeader"] {{ padding:1.1rem 1rem .8rem 1rem; border-bottom:3px solid {AMARELO};
+    margin-bottom:.6rem; }}
 [data-testid="stSidebarNavLink"] {{ border-radius:8px; margin:1px 6px; }}
 [data-testid="stSidebarNavLink"][aria-current="page"] {{
     background:rgba(255,255,255,.10); box-shadow: inset 3px 0 0 {AMARELO}; font-weight:600;
@@ -76,17 +116,41 @@ button[kind="primary"] {{ background:{AZUL}; border-color:{AZUL}; }}
 .user-box .p {{ font-size:.74rem; color:#9FB4CF; margin-top:.1rem; }}
 
 /* ---- login ---- */
-.login-marca {{ width:54px; height:54px; border-radius:14px; background:{AMARELO}; color:#0A2540;
-    font-weight:800; font-size:1.7rem; display:flex; align-items:center; justify-content:center;
-    margin:3.2rem auto .9rem auto; box-shadow:0 6px 18px rgba(10,37,64,.18); }}
-.login-titulo {{ text-align:center; font-size:1.5rem; font-weight:700; color:#0A2540; }}
-.login-sub {{ text-align:center; font-size:.85rem; color:#6B7A90; margin:.25rem 0 1.2rem 0; }}
+.login-topo {{ background:{MARINHO}; border-radius:16px; padding:2rem 1rem 1.5rem 1rem; margin:2.5rem 0 1.2rem 0;
+    border-bottom:4px solid {AMARELO}; box-shadow:0 10px 28px rgba(10,37,64,.22); }}
+.login-marca {{ width:84px; height:84px; border-radius:20px; display:block; overflow:hidden;
+    margin:0 auto 1rem auto; box-shadow:0 6px 18px rgba(0,0,0,.35); }}
+.login-marca img {{ width:100%; height:100%; display:block; }}
+.login-titulo {{ text-align:center; font-size:1.45rem; font-weight:700; color:#FFFFFF; }}
+.login-sub {{ text-align:center; font-size:.88rem; color:#9FB4CF; margin-top:.25rem; }}
+.login-rodape {{ text-align:center; font-size:.74rem; color:{CINZA}; margin-top:1.2rem; }}
+
+/* ---- celular ---- */
+@media (max-width: 640px) {{
+    .block-container {{ padding:1rem .8rem 2rem .8rem; }}
+    .pg-head .t, .stApp h1 {{ font-size:1.3rem !important; }}
+    .card {{ min-height:0; }}
+    .card .valor {{ font-size:1.35rem; }}
+}}
 </style>
 """
 
 
 def aplicar_estilo():
     st.markdown(CSS, unsafe_allow_html=True)
+
+
+def caminho_asset(nome: str) -> str | None:
+    """Caminho de um arquivo da pasta assets/ (ou None se não existir)."""
+    p = ASSETS / nome
+    return str(p) if p.exists() else None
+
+
+@st.cache_data(show_spinner=False)
+def logo_base64(nome: str = "logo_quadrado.png") -> str:
+    """Logo em base64 para embutir em HTML (login). Vazio se o arquivo não existir."""
+    p = ASSETS / nome
+    return base64.b64encode(p.read_bytes()).decode() if p.exists() else ""
 
 
 def cabecalho(titulo: str, subtitulo: str = "", etiqueta: str = ""):
@@ -97,12 +161,84 @@ def cabecalho(titulo: str, subtitulo: str = "", etiqueta: str = ""):
                 unsafe_allow_html=True)
 
 
-def card(rotulo: str, valor, nota: str = "", tipo: str = ""):
+def card(rotulo: str, valor, nota: str = "", tipo: str = "", tendencia: str = ""):
+    """Cartão de indicador. tipo: '', 'alerta', 'perigo', 'ok', 'inativo'.
+    tendencia: 'up' (verde) ou 'down' (vermelho) pinta a linha de nota."""
     st.markdown(
         f"<div class='card {tipo}'><div class='rotulo'>{rotulo}</div>"
-        f"<div class='valor'>{valor}</div><div class='nota'>{nota}</div></div>",
+        f"<div class='valor'>{valor}</div><div class='nota {tendencia}'>{nota}</div></div>",
         unsafe_allow_html=True,
     )
+
+
+def aviso(texto: str, tipo: str = "info"):
+    """Faixa de aviso. tipo: 'info', 'alerta', 'perigo', 'ok'."""
+    st.markdown(f"<div class='aviso {tipo}'>{texto}</div>", unsafe_allow_html=True)
+
+
+def badge(texto: str, cor: str = "cinza") -> str:
+    """HTML de uma etiqueta de status (usar dentro de st.markdown(..., unsafe_allow_html=True)).
+    cor: 'azul', 'verde', 'amarelo', 'vermelho', 'cinza'."""
+    return f"<span class='badge {cor}'>{texto}</span>"
+
+
+# ---------------------------------------------------------------------
+# Gráficos (Altair) no padrão da marca. Se der qualquer erro, cai no gráfico simples.
+# ---------------------------------------------------------------------
+_EIXO_MOEDA = ("datum.value >= 1000 ? 'R$ ' + replace(format(datum.value / 1000, '.2~f'), '.', ',') + ' mil'"
+               " : 'R$ ' + datum.value")
+
+
+def _tema(chart):
+    return (chart.configure_view(stroke=None)
+            .configure_axis(labelColor="#4A5A70", titleColor=CINZA, gridColor="#E8EEF6", domain=False,
+                            tickColor="#E8EEF6", labelFontSize=12, labelFont="Inter")
+            .configure_legend(labelColor="#4A5A70", titleColor=CINZA, labelFont="Inter", orient="top",
+                              title=None))
+
+
+def grafico_barras(df: pd.DataFrame, cat: str, val: str, cor: str = AZUL, topo: int | None = 10,
+                   moeda_: bool = True):
+    """Barras horizontais ordenadas, com o valor escrito na ponta. df precisa das colunas cat e val."""
+    d = df.sort_values(val, ascending=False)
+    if topo:
+        d = d.head(topo)
+    try:
+        import altair as alt
+        d = d.assign(_fmt=d[val].map(moeda if moeda_ else (lambda v: f"{v:g}".replace(".", ","))))
+        eixo = alt.Axis(labelExpr=_EIXO_MOEDA, title=None) if moeda_ else alt.Axis(title=None, tickMinStep=1)
+        y = alt.Y(f"{cat}:N", sort="-x", title=None, axis=alt.Axis(labelLimit=240, labelFontSize=12))
+        x = alt.X(f"{val}:Q", axis=eixo)
+        base = alt.Chart(d)
+        barras = base.mark_bar(color=cor, cornerRadiusEnd=4, size=18).encode(
+            y=y, x=x, tooltip=[alt.Tooltip(f"{cat}:N", title="Item"), alt.Tooltip("_fmt:N", title="Valor")])
+        rotulos = base.mark_text(align="left", baseline="middle", dx=5, color=MARINHO, fontSize=12,
+                                 fontWeight=600).encode(y=y, x=x, text="_fmt:N")
+        ch = (barras + rotulos).properties(height=max(110, 34 * len(d)), padding={"right": 80, "left": 4})
+        st.altair_chart(_tema(ch), theme=None)
+    except Exception:
+        st.bar_chart(d, x=cat, y=val, color=cor, horizontal=True)
+
+
+def grafico_mensal(df: pd.DataFrame, mes: str, rotulo_mes: str, val: str, grupo: str,
+                   cores: dict[str, str]):
+    """Barras empilhadas por mês. df: colunas mes (AAAA-MM), rotulo_mes, val (R$) e grupo."""
+    d = df.sort_values(mes)
+    try:
+        import altair as alt
+        ordem = list(dict.fromkeys(d[rotulo_mes]))
+        d = d.assign(_fmt=d[val].map(moeda))
+        ch = (alt.Chart(d).mark_bar(cornerRadiusTopLeft=3, cornerRadiusTopRight=3, size=34)
+              .encode(x=alt.X(f"{rotulo_mes}:N", sort=ordem, title=None, axis=alt.Axis(labelAngle=0)),
+                      y=alt.Y(f"{val}:Q", title=None, axis=alt.Axis(labelExpr=_EIXO_MOEDA)),
+                      color=alt.Color(f"{grupo}:N", scale=alt.Scale(domain=list(cores), range=list(cores.values()))),
+                      tooltip=[alt.Tooltip(f"{rotulo_mes}:N", title="Mês"), alt.Tooltip(f"{grupo}:N", title="Tipo"),
+                               alt.Tooltip("_fmt:N", title="Valor")])
+              .properties(height=280))
+        st.altair_chart(_tema(ch), theme=None)
+    except Exception:
+        st.bar_chart(d.pivot_table(index=rotulo_mes, columns=grupo, values=val, aggfunc="sum").loc[
+            list(dict.fromkeys(d[rotulo_mes]))])
 
 
 def filtro_unidade(chave: str, incluir_central: bool = False):

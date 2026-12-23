@@ -103,16 +103,23 @@ def tela_primeiro_acesso():
 
 
 def tela_login():
-    col = st.columns([1, 2, 1])[1]
+    import ui  # import local: ui importa auth
+
+    b64 = ui.logo_base64("logo_quadrado.png")
+    marca = (f"<div class='login-marca'><img src='data:image/png;base64,{b64}' alt='Manta'></div>"
+             if b64 else "<div class='login-marca' style='background:#FFD90A'></div>")
+    col = st.columns([1, 1.4, 1])[1]
     with col:
-        st.markdown("<div class='login-marca'>M</div>"
-                    "<div class='login-titulo'>MANTA · Gestão Operacional</div>"
-                    "<div class='login-sub'>Acesse com seu login e senha</div>",
+        st.markdown("<div class='login-topo'>" + marca +
+                    "<div class='login-titulo'>Gestão Operacional</div>"
+                    "<div class='login-sub'>Manta · acesse com seu login e senha</div></div>",
                     unsafe_allow_html=True)
         with st.form("login"):
             login = st.text_input("Login")
             senha = st.text_input("Senha", type="password")
             ok = st.form_submit_button("Entrar", type="primary", width="stretch")
+        st.markdown("<div class='login-rodape'>Acesso restrito à equipe autorizada</div>",
+                    unsafe_allow_html=True)
         if ok:
             u = _carregar_usuario(login) if login else None
             if u and u["ativo"] and conferir_senha(senha, u["senha_hash"]):
