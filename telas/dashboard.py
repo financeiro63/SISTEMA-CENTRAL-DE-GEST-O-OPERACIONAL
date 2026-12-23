@@ -1,126 +1,252 @@
 """Dashboard principal."""
+import pandas as pd
 import streamlit as st
 
+import auth
 import db
 import ui
+from telas import estoque, solicitacoes
+
+MESES = ["", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
+ROTULO_TIPO = {"produto": "Produtos", "servico": "Serviços"}
+
+
+def _rot(m: str) -> str:
+    return f"{MESES[int(m[5:])]}/{m[:4]}"
 
 
 def render():
-    ui.cabecalho("Dashboard", "Visão geral das compras e cadastros", "Gestão Manta")
-    c1, _ = st.columns([2, 3])
-    with c1:
-        unidade_id, unidade_nome = ui.filtro_unidade("dash_unidade")
+    ui.cabecalho("Dashboard", "Visão geral de compras, estoque e pedidos", "Gestão Manta")
 
-    filtro_saldo = "" if unidade_id is None else "and s.unidade_dona_id = :u"
+    f1, f2, _ = st.columns([2, 2, 3])
+    with f1:
+        unidade_id, unidade_nome = ui.filtro_unidade("dash_unidade")
+    filtro_nf = "" if unidade_id is None else "and n.unidade_id = :u"
     params = {"u": unidade_id}
 
-    # ---- Indicadores que já funcionam na Fase 1 ---------------------
-    n_prod = db.query_one("select count(*) as n from produtos where ativo")["n"]
-    n_forn = db.query_one("select count(*) as n from fornecedores where ativo")["n"]
-    n_unid = db.query_one("select count(*) as n from locais where ativo and tipo = 'unidade'")["n"]
-
-    # Estoque baixo / em falta: soma o saldo da unidade (Central + unidade)
-    saldos = db.query(
-        f"""select p.nome as produto, l.nome as unidade,
-                   sum(s.quantidade) as saldo, p.estoque_minimo as minimo, p.unidade_medida
-            from estoque_saldos s
-            join produtos p on p.id = s.produto_id and p.ativo
-            join locais l on l.id = s.unidade_dona_id
-            where p.estoque_minimo > 0 {filtro_saldo}
-            group by p.nome, l.nome, p.estoque_minimo, p.unidade_medida""",
-        params,
-    )
-    em_falta = saldos[saldos["saldo"] <= 0]
-    baixo = saldos[(saldos["saldo"] > 0) & (saldos["saldo"] <= saldos["minimo"])]
-
-    st.subheader(f"Visão geral — {unidade_nome}")
-    a, b, c, d, e = st.columns(5)
-    with a:
-        ui.card("Unidades ativas", n_unid)
-    with b:
-        ui.card("Produtos cadastrados", n_prod)
-    with c:
-        ui.card("Fornecedores", n_forn)
-    with d:
-        ui.card("Estoque baixo", len(baixo), "no mínimo ou abaixo", "alerta" if len(baixo) else "")
-    with e:
-        ui.card("Produtos em falta", len(em_falta), "saldo zerado", "alerta" if len(em_falta) else "")
-
-    # ---- Compras do mês (NFs) -----------------------------------------
-    filtro_nf = "" if unidade_id is None else "and n.unidade_id = :u"
     meses = db.query(f"""select distinct to_char(data_emissao, 'YYYY-MM') as mes
                          from nfe n where 1=1 {filtro_nf} order by 1 desc""", params)["mes"].tolist()
-    st.subheader("Compras (NFs lançadas)")
-    if not meses:
+    mes = None
+    with f2:
+        if meses:
+            mes = st.selectbox("Mês de emissão", meses, format_func=_rot, key="dash_mes")
+
+    aba_res, aba_comp, aba_est, aba_cat = st.tabs(["Resumo", "Compras", "Estoque", "Categorias"])
+    nf = _nfs_do_mes(mes, filtro_nf, params) if mes else None
+    anterior = _total_mes_anterior(meses, mes, filtro_nf, params) if mes else None
+
+    with aba_res:
+        _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior)
+    with aba_comp:
+        _aba_compras(nf, mes)
+    with aba_est:
+        _aba_estoque(unidade_id)
+    with aba_cat:
+        _aba_categorias(unidade_id, unidade_nome)
+
+
+# ---------------------------------------------------------------------
+# Dados
+# ---------------------------------------------------------------------
+def _nfs_do_mes(mes, filtro_nf, params):
+    return db.query(
+        f"""select l.nome as unidade, coalesce(nullif(f.nome_fantasia, ''), f.razao_social) as fornecedor,
+                   n.tipo, n.valor_total::float as valor, n.conferir
+            from nfe n join locais l on l.id = n.unidade_id
+            join fornecedores f on f.id = n.fornecedor_id
+            where to_char(n.data_emissao, 'YYYY-MM') = :m {filtro_nf}""",
+        {**params, "m": mes})
+
+
+def _total_mes_anterior(meses, mes, filtro_nf, params):
+    i = meses.index(mes)
+    if i + 1 >= len(meses):
+        return None, None
+    ant = meses[i + 1]
+    v = db.query_one(
+        f"""select coalesce(sum(valor_total), 0)::float as v from nfe n
+            where to_char(data_emissao, 'YYYY-MM') = :m {filtro_nf}""",
+        {**params, "m": ant})["v"]
+    return ant, v
+
+
+def _pendencias():
+    """(pedidos pendentes, itens novos esperando decisão). Só para quem decide pedidos."""
+    if not auth.tem_perfil("gestor", "compras"):
+        return None
+    try:
+        r = db.query_one(solicitacoes.SQL_CONTAGEM)
+        return int(r["pedidos"]), int(r["novos"])
+    except Exception:
+        return None
+
+
+def _resumo_estoque(unidade_id):
+    """Itens em falta / abaixo do mínimo na Central (visão nova de estoque). None se indisponível."""
+    filtro = "" if unidade_id is None else "and v.unidade_id = :u"
+    try:
+        r = db.query_one(
+            f"""select count(*) as itens,
+                       count(*) filter (where v.saldo <= 0) as em_falta,
+                       count(*) filter (where v.saldo > 0 and p.estoque_minimo > 0
+                                          and v.saldo <= p.estoque_minimo) as baixo
+                from vw_estoque_unidade v join produtos p on p.id = v.produto_id and p.ativo
+                where 1=1 {filtro}""", {"u": unidade_id})
+        return int(r["itens"]), int(r["em_falta"]), int(r["baixo"])
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------------
+# Abas
+# ---------------------------------------------------------------------
+def _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior):
+    pend = _pendencias()
+    est = _resumo_estoque(unidade_id)
+
+    # faixas de atenção: só aparecem quando há algo a decidir
+    n_conf = int(nf["conferir"].sum()) if nf is not None and not nf.empty else 0
+    if pend and pend[0]:
+        ui.aviso(f"<b>{pend[0]}</b> pedido(s) de gerentes aguardando decisão de Compras.", "alerta")
+    if pend and pend[1]:
+        ui.aviso(f"<b>{pend[1]}</b> item(ns) novo(s) sugerido(s) pelos gerentes aguardando cadastro.", "alerta")
+    if n_conf:
+        ui.aviso(f"<b>{n_conf}</b> NF(s) de {_rot(mes)} marcada(s) para conferir.", "alerta")
+    if est and est[1]:
+        ui.aviso(f"<b>{est[1]}</b> item(ns) da Central com saldo zerado ou negativo.", "perigo")
+    if not (n_conf or (pend and (pend[0] or pend[1])) or (est and est[1])):
+        ui.aviso("Nada pendente no momento.", "ok")
+
+    st.subheader(f"Indicadores — {unidade_nome}")
+    if nf is None:
         st.info("Nenhuma NF lançada ainda.")
     else:
-        rot = {m: f"{['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][int(m[5:])]}/{m[:4]}"
-               for m in meses}
-        mes = st.selectbox("Mês de emissão", meses, format_func=rot.get, key="dash_mes")
-        nf = db.query(
-            f"""select l.nome as unidade, coalesce(nullif(f.nome_fantasia, ''), f.razao_social) as fornecedor,
-                       n.tipo, n.valor_total::float as valor, n.conferir
-                from nfe n join locais l on l.id = n.unidade_id
-                join fornecedores f on f.id = n.fornecedor_id
-                where to_char(n.data_emissao, 'YYYY-MM') = :m {filtro_nf}""",
-            {**params, "m": mes})
-        idx = meses.index(mes)
-        anterior = None
-        if idx + 1 < len(meses):
-            anterior = db.query_one(
-                f"""select coalesce(sum(valor_total), 0)::float as v from nfe n
-                    where to_char(data_emissao, 'YYYY-MM') = :m {filtro_nf}""",
-                {**params, "m": meses[idx + 1]})["v"]
         total = nf["valor"].sum()
-        var = ""
-        if anterior:
-            var = f"{(total / anterior - 1) * 100:+.0f}% vs {rot[meses[idx + 1]]}"
+        nota, tend = "", ""
+        ant_mes, ant_val = anterior if anterior else (None, None)
+        if ant_val:
+            pct = (total / ant_val - 1) * 100
+            nota, tend = f"{pct:+.0f}% vs {_rot(ant_mes)}", ("down" if pct > 0 else "up")  # gasto maior = atenção
         a, b, c, d = st.columns(4)
         with a:
-            ui.card("Compras no mês", len(nf), "NFs lançadas")
+            ui.card(f"Compras em {_rot(mes)}", ui.moeda(total), nota or "valor das NFs lançadas", tendencia=tend)
         with b:
-            ui.card("Valor total comprado", ui.moeda(total), var)
+            ui.card("NFs lançadas", len(nf), f"produtos {ui.moeda(nf.loc[nf['tipo'] == 'produto', 'valor'].sum())}")
         with c:
-            ui.card("Produtos / Serviços",
-                    f"{ui.moeda(nf.loc[nf['tipo'] == 'produto', 'valor'].sum())}",
-                    f"serviços: {ui.moeda(nf.loc[nf['tipo'] == 'servico', 'valor'].sum())}")
+            ui.card("NFs a conferir", n_conf, "divergências a revisar", "alerta" if n_conf else "ok")
         with d:
-            n_c = int(nf["conferir"].sum())
-            ui.card("NFs a conferir", n_c, "divergências", "alerta" if n_c else "")
-        g1, g2 = st.columns(2)
-        with g1, st.container(border=True):
-            st.caption("Gastos por unidade")
-            st.bar_chart(nf.groupby("unidade", as_index=False)["valor"].sum()
-                           .sort_values("valor", ascending=False),
-                         x="unidade", y="valor", color=ui.AZUL, horizontal=True)
-        with g2, st.container(border=True):
-            st.caption("Gastos por fornecedor")
-            st.bar_chart(nf.groupby("fornecedor", as_index=False)["valor"].sum()
-                           .sort_values("valor", ascending=False),
-                         x="fornecedor", y="valor", color=ui.AMARELO, horizontal=True)
+            if pend is not None:
+                ui.card("Pedidos pendentes", pend[0], f"{pend[1]} item(ns) novo(s)", "alerta" if pend[0] else "ok")
+            else:
+                ui.card("Unidades ativas", db.query_one(
+                    "select count(*) as n from locais where ativo and tipo = 'unidade'")["n"])
 
-    # ---- Indicadores das próximas fases (estrutura já reservada) ----
-    st.subheader("Próximos módulos")
-    futuros = [
-        ("Solicitações pendentes", "Fase 2"), ("Solicitações em andamento", "Fase 2"),
-        ("Manutenções pendentes", "Fase 3"), ("Consumo de materiais", "Fase 3"),
-    ]
-    cols = st.columns(4)
-    for i, (rotulo, fase) in enumerate(futuros):
-        with cols[i % 4]:
-            ui.card(rotulo, "—", f"disponível na {fase}", "inativo")
+    if est and est[0]:
+        e1, e2, e3 = st.columns(3)
+        with e1:
+            ui.card("Itens controlados na Central", est[0], "com contagem ou entrada")
+        with e2:
+            ui.card("Itens em falta", est[1], "saldo zerado ou negativo", "perigo" if est[1] else "ok")
+        with e3:
+            ui.card("Abaixo do mínimo", est[2], "só itens com mínimo definido", "alerta" if est[2] else "ok")
 
-    # ---- Listas de alerta -------------------------------------------
-    if len(baixo) or len(em_falta):
-        st.subheader("Itens que precisam de atenção")
-        t1, t2 = st.tabs([f"Em falta ({len(em_falta)})", f"Estoque baixo ({len(baixo)})"])
-        with t1:
-            st.dataframe(em_falta, hide_index=True, width="stretch")
-        with t2:
-            st.dataframe(baixo, hide_index=True, width="stretch")
+    # evolução dos últimos 6 meses
+    st.subheader("Evolução das compras")
+    ev = db.query(
+        f"""select to_char(data_emissao, 'YYYY-MM') as mes, n.tipo, sum(valor_total)::float as valor
+            from nfe n where 1=1 {filtro_nf} group by 1, 2 order by 1 desc limit 24""", params)
+    if ev.empty:
+        st.info("Sem dados para o gráfico.")
+        return
+    ultimos = sorted(ev["mes"].unique())[-6:]
+    ev = ev[ev["mes"].isin(ultimos)].copy()
+    ev["rotulo"] = ev["mes"].map(_rot)
+    ev["Tipo"] = ev["tipo"].map(ROTULO_TIPO).fillna(ev["tipo"])
+    with st.container(border=True):
+        st.caption("Valor lançado por mês de emissão (últimos 6 meses)")
+        ui.grafico_mensal(ev, "mes", "rotulo", "valor", "Tipo", {"Produtos": ui.AZUL, "Serviços": ui.AMARELO})
 
-    # ---- Cadastro por categoria ---------------------------------------
-    st.subheader("Cadastros por categoria")
+
+def _aba_compras(nf, mes):
+    if nf is None or nf.empty:
+        st.info("Nenhuma NF no período.")
+        return
+    prod = nf.loc[nf["tipo"] == "produto", "valor"].sum()
+    serv = nf.loc[nf["tipo"] == "servico", "valor"].sum()
+    a, b, c = st.columns(3)
+    with a:
+        ui.card("Valor total", ui.moeda(nf["valor"].sum()), f"{len(nf)} NF(s) em {_rot(mes)}")
+    with b:
+        ui.card("Produtos", ui.moeda(prod), "mercadorias e materiais")
+    with c:
+        ui.card("Serviços", ui.moeda(serv), "contratos e prestadores")
+    g1, g2 = st.columns(2)
+    with g1, st.container(border=True):
+        st.caption("Gastos por unidade")
+        ui.grafico_barras(nf.groupby("unidade", as_index=False)["valor"].sum(), "unidade", "valor", ui.AZUL, topo=None)
+    with g2, st.container(border=True):
+        st.caption("Maiores fornecedores (top 10)")
+        ui.grafico_barras(nf.groupby("fornecedor", as_index=False)["valor"].sum(), "fornecedor", "valor", ui.AMARELO)
+
+
+def _aba_estoque(unidade_id):
+    try:
+        unidades = db.query(estoque.SQL_UNIDADES)
+    except Exception:
+        st.info("O controle de estoque ainda não está disponível neste ambiente.")
+        return
+    if unidade_id is not None:
+        unidades = unidades[unidades["id"] == unidade_id]
+    if unidades.empty:
+        st.info("A unidade selecionada não retira material da Central. Escolha 'Todas as unidades' "
+                "ou uma das unidades atendidas pela Central.")
+        return
+    nomes = unidades["nome"].tolist()
+    escolha = nomes[0]
+    if len(nomes) > 1:
+        escolha = st.segmented_control("Unidade atendida pela Central", nomes, default=nomes[0],
+                                       key="dash_est_un") or nomes[0]
+    uid = int(unidades.loc[unidades["nome"] == escolha, "id"].iloc[0])
+    try:
+        df = db.query(estoque.SQL_SALDO, {"u": uid})
+    except Exception:
+        st.info("Ainda não há dados de estoque para esta unidade.")
+        return
+    if df.empty:
+        st.info("Nenhum item no estoque ainda. Faça a contagem inicial na tela Estoque.")
+        return
+    falta = df[df["saldo"] <= 0]
+    baixo = df[(df["saldo"] > 0) & (df["minimo"] > 0) & (df["saldo"] <= df["minimo"])]
+    reserv = df[df["reservado"] > 0]
+    a, b, c, d = st.columns(4)
+    with a:
+        ui.card("Itens controlados", len(df), escolha)
+    with b:
+        ui.card("Em falta", len(falta), "saldo zerado ou negativo", "perigo" if len(falta) else "ok")
+    with c:
+        ui.card("Abaixo do mínimo", len(baixo), "só itens com mínimo definido", "alerta" if len(baixo) else "ok")
+    with d:
+        ui.card("Com pedido reservado", len(reserv), "aguardando retirada", "alerta" if len(reserv) else "")
+
+    atencao = df[(df["saldo"] <= 0) | ((df["minimo"] > 0) & (df["saldo"] <= df["minimo"]))]
+    st.subheader("Itens que precisam de atenção")
+    if atencao.empty:
+        ui.aviso("Nenhum item em falta ou abaixo do mínimo.", "ok")
+    else:
+        st.dataframe(
+            atencao[["nome", "categoria", "unidade", "saldo", "reservado", "disponivel", "minimo"]]
+            .sort_values("saldo"), hide_index=True, width="stretch",
+            column_config={
+                "nome": "Produto", "categoria": "Categoria", "unidade": "Un.",
+                "saldo": st.column_config.NumberColumn("Saldo", format="%.2f"),
+                "reservado": st.column_config.NumberColumn("Reservado", format="%.2f"),
+                "disponivel": st.column_config.NumberColumn("Disponível", format="%.2f"),
+                "minimo": st.column_config.NumberColumn("Mínimo", format="%.2f"),
+            })
+    st.caption("Veja o detalhe completo, faça contagens e ajustes na tela **Estoque**.")
+
+
+def _aba_categorias(unidade_id, unidade_nome):
     st.caption("Clique numa barra para abrir os itens comprados daquela categoria.")
     g1, g2 = st.columns(2)
     prod_cat = db.query(
@@ -136,13 +262,13 @@ def render():
            group by 1 order by 2 desc"""
     )
     clique = None
-    with g1:
+    with g1, st.container(border=True):
         st.caption("Produtos por categoria")
         if prod_cat.empty:
             st.info("Nenhum produto cadastrado ainda.")
         else:
             clique = _grafico_clicavel(prod_cat, "produtos", ui.AZUL, "ch_prod_cat") or clique
-    with g2:
+    with g2, st.container(border=True):
         st.caption("Fornecedores por categoria")
         if forn_cat.empty:
             st.info("Nenhum fornecedor cadastrado ainda.")
@@ -257,7 +383,7 @@ def _area_itens_por_categoria(unidade_id, unidade_nome, clique, categorias):
         ult = itf.groupby("produto").tail(1).set_index("produto")
         res["ultimo_preco"] = res["produto"].map(ult["valor"] / ult["quantidade"])
         res = res.sort_values("valor", ascending=False)
-        with st.expander(f"📁 {forn} — {ui.moeda(total_f)} · {len(res)} produto(s)"):
+        with st.expander(f":material/folder: {forn} — {ui.moeda(total_f)} · {len(res)} produto(s)"):
             st.dataframe(
                 res[["produto", "unidade_nf", "quantidade", "valor", "preco_medio", "ultimo_preco",
                      "nfs", "unidades", "ultima"]],
