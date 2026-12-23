@@ -1,17 +1,17 @@
 [theme]
-primaryColor = "#0B4F9C"
-backgroundColor = "#F3F6FB"
+primaryColor = "#2A6CB6"
+backgroundColor = "#F4F7FB"
 secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1A2433"
+textColor = "#16233A"
 font = "sans serif"
 baseRadius = "0.6rem"
-borderColor = "#E3EAF4"
+borderColor = "#E1E8F2"
 
 [theme.sidebar]
 backgroundColor = "#0A2540"
 secondaryBackgroundColor = "#12365C"
 textColor = "#E6EEF8"
-primaryColor = "#F5C400"
+primaryColor = "#FFD90A"
 borderColor = "#1E4A78"
 
 [client]
