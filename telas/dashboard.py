@@ -1,4 +1,8 @@
 """Dashboard principal."""
+import html
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import pandas as pd
 import streamlit as st
 
@@ -9,14 +13,63 @@ from telas import estoque, solicitacoes
 
 MESES = ["", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
 ROTULO_TIPO = {"produto": "Produtos", "servico": "Serviços"}
+MESES_LONGOS = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+                "setembro", "outubro", "novembro", "dezembro"]
+
+_CSS_DASH = """<style>
+.dash-banner{background-color:#021432;display:flex;justify-content:space-between;align-items:center;gap:1rem;color:#fff;border-radius:18px;min-height:128px;padding:1.2rem 1.8rem;margin:0 0 1rem 0;box-shadow:0 2px 10px rgba(10,37,64,.12);border-bottom:4px solid #FFD90A;}
+.dash-ola{font-size:1.65rem;font-weight:800;line-height:1.15;color:#fff;}
+.dash-sub{font-size:.95rem;color:#C9D8F2;margin-top:.3rem;}
+.dash-data{font-size:.85rem;font-weight:600;color:#0A2540;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:999px;padding:.4rem .9rem;white-space:nowrap;}
+.card.escuro{background:#021432 !important;border-color:#021432 !important;}
+.card.escuro .rotulo,.card.escuro .nota{color:#B9C7E0 !important;}
+.card.escuro .valor{color:#fff !important;}
+.rk-item{margin:.55rem 0;}
+.rk-topo{display:flex;justify-content:space-between;gap:.6rem;font-size:.88rem;color:#16233A;}
+.rk-topo b{font-weight:700;}
+.rk-barra{height:7px;background:#E8EEF8;border-radius:99px;margin-top:.3rem;overflow:hidden;}
+.rk-barra>div{height:100%;background:#1374E9;border-radius:99px;}
+.al-item{display:flex;justify-content:space-between;gap:.6rem;align-items:center;font-size:.88rem;padding:.45rem 0;border-bottom:1px solid #EEF2F9;color:#16233A;}
+.al-item:last-child{border-bottom:0;}
+.al-tag{font-size:.72rem;font-weight:700;border-radius:99px;padding:.15rem .55rem;white-space:nowrap;}
+.al-tag.falta{background:#FDE7E5;color:#C8372D;}
+.al-tag.baixo{background:#FFF3D1;color:#8A6500;}
+</style>"""
 
 
 def _rot(m: str) -> str:
     return f"{MESES[int(m[5:])]}/{m[:4]}"
 
 
+def _saudacao() -> str:
+    h = datetime.now(ZoneInfo("America/Sao_Paulo")).hour
+    return "Bom dia" if h < 12 else ("Boa tarde" if h < 18 else "Boa noite")
+
+
+def _hoje() -> str:
+    d = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    dias = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+    return f"{dias[d.weekday()]}, {d.day} de {MESES_LONGOS[d.month]} de {d.year}"
+
+
+def _banner():
+    u = auth.usuario_atual() or {}
+    nome = html.escape(str(u.get("nome") or "").split(" ")[0])
+    foto = ui.logo_base64("banner_nadador.jpg")
+    fundo = ("linear-gradient(90deg,#021432 0%,#021432 34%,rgba(2,20,50,.55) 56%,rgba(2,20,50,0) 80%),"
+             f"url(data:image/jpeg;base64,{foto}) right center/auto 100% no-repeat,#021432") if foto else \
+            "linear-gradient(110deg,#021432 0%,#0B2E66 55%,#1374E9 120%)"
+    st.markdown(
+        f"<div class='dash-banner' style=\"background:{fundo}\"><div class='dash-banner-txt'>"
+        f"<div class='dash-ola'>{_saudacao()}{', ' + nome if nome else ''}!</div>"
+        f"<div class='dash-sub'>Visão geral de compras, estoque e pedidos da Manta.</div></div>"
+        f"<div class='dash-data'>{_hoje()}</div></div>",
+        unsafe_allow_html=True)
+
+
 def render():
-    ui.cabecalho("Dashboard", "Visão geral de compras, estoque e pedidos", "Gestão Manta")
+    st.markdown(_CSS_DASH, unsafe_allow_html=True)
+    _banner()
 
     f1, f2, _ = st.columns([2, 2, 3])
     with f1:
@@ -100,6 +153,56 @@ def _resumo_estoque(unidade_id):
 # ---------------------------------------------------------------------
 # Abas
 # ---------------------------------------------------------------------
+def _top_fornecedores(nf, n=5):
+    t = nf.groupby("fornecedor")["valor"].sum().sort_values(ascending=False).head(n)
+    if t.empty:
+        st.caption("Sem compras no mês.")
+        return
+    mx = float(t.max()) or 1.0
+    linhas = "".join(
+        f"<div class='rk-item'><div class='rk-topo'><span>{html.escape(str(f))}</span><b>{ui.moeda(v)}</b></div>"
+        f"<div class='rk-barra'><div style='width:{max(3, v / mx * 100):.0f}%'></div></div></div>"
+        for f, v in t.items())
+    st.markdown(linhas, unsafe_allow_html=True)
+
+
+def _alerta_estoque(unidade_id):
+    """Até 5 itens da Central em falta ou abaixo do mínimo. None se o módulo de estoque não existir."""
+    filtro = "" if unidade_id is None else "and v.unidade_id = :u"
+    try:
+        return db.query(
+            f"""select p.nome, v.saldo::float as saldo, coalesce(p.estoque_minimo, 0)::float as minimo,
+                       l.nome as unidade
+                from vw_estoque_unidade v
+                join produtos p on p.id = v.produto_id and p.ativo
+                join locais l on l.id = v.unidade_id
+                where (v.saldo <= 0 or (p.estoque_minimo > 0 and v.saldo <= p.estoque_minimo)) {filtro}
+                order by v.saldo asc, p.nome limit 5""", {"u": unidade_id})
+    except Exception:
+        return None
+
+
+def _donut_tipo(nf):
+    t = nf.assign(Tipo=nf["tipo"].map(ROTULO_TIPO).fillna(nf["tipo"])).groupby("Tipo", as_index=False)["valor"].sum()
+    t = t[t["valor"] > 0]
+    if t.empty:
+        st.caption("Sem compras no mês.")
+        return
+    try:
+        import altair as alt
+        t = t.assign(_fmt=t["valor"].map(ui.moeda))
+        ch = (alt.Chart(t).mark_arc(innerRadius=62, outerRadius=100)
+              .encode(theta=alt.Theta("valor:Q"),
+                      color=alt.Color("Tipo:N", scale=alt.Scale(domain=["Produtos", "Serviços"],
+                                                                range=["#1374E9", "#FFD90A"]),
+                                      legend=alt.Legend(orient="bottom", title=None)),
+                      tooltip=[alt.Tooltip("Tipo:N"), alt.Tooltip("_fmt:N", title="Valor")])
+              .properties(height=240).configure_view(stroke=None))
+        st.altair_chart(ch, theme=None)
+    except Exception:
+        st.dataframe(t[["Tipo", "valor"]], hide_index=True)
+
+
 def _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior):
     pend = _pendencias()
     est = _resumo_estoque(unidade_id)
@@ -117,29 +220,80 @@ def _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior):
     if not (n_conf or (pend and (pend[0] or pend[1])) or (est and est[1])):
         ui.aviso("Nada pendente no momento.", "ok")
 
-    st.subheader(f"Indicadores — {unidade_nome}")
     if nf is None:
         st.info("Nenhuma NF lançada ainda.")
-    else:
-        total = nf["valor"].sum()
-        nota, tend = "", ""
-        ant_mes, ant_val = anterior if anterior else (None, None)
-        if ant_val:
-            pct = (total / ant_val - 1) * 100
-            nota, tend = f"{pct:+.0f}% vs {_rot(ant_mes)}", ("down" if pct > 0 else "up")  # gasto maior = atenção
-        a, b, c, d = st.columns(4)
-        with a:
-            ui.card(f"Compras em {_rot(mes)}", ui.moeda(total), nota or "valor das NFs lançadas", tendencia=tend)
-        with b:
-            ui.card("NFs lançadas", len(nf), f"produtos {ui.moeda(nf.loc[nf['tipo'] == 'produto', 'valor'].sum())}")
-        with c:
-            ui.card("NFs a conferir", n_conf, "divergências a revisar", "alerta" if n_conf else "ok")
-        with d:
-            if pend is not None:
-                ui.card("Pedidos pendentes", pend[0], f"{pend[1]} item(ns) novo(s)", "alerta" if pend[0] else "ok")
-            else:
-                ui.card("Unidades ativas", db.query_one(
-                    "select count(*) as n from locais where ativo and tipo = 'unidade'")["n"])
+        return
+
+    # --- indicadores ---
+    total = nf["valor"].sum()
+    nota, tend = "valor das NFs lançadas", ""
+    ant_mes, ant_val = anterior if anterior else (None, None)
+    if ant_val:
+        pct = (total / ant_val - 1) * 100
+        nota, tend = f"{pct:+.0f}% vs {_rot(ant_mes)}", ("down" if pct > 0 else "up")  # gasto maior = atenção
+    a, b, c, d = st.columns(4)
+    with a:
+        ui.card(f"Compras em {_rot(mes)}", ui.moeda(total), nota, "escuro", tendencia=tend)
+    with b:
+        ui.card("NFs lançadas", len(nf), f"produtos {ui.moeda(nf.loc[nf['tipo'] == 'produto', 'valor'].sum())}")
+    with c:
+        ui.card("NFs a conferir", n_conf, "divergências a revisar", "alerta" if n_conf else "ok")
+    with d:
+        if pend is not None:
+            ui.card("Pedidos pendentes", pend[0], f"{pend[1]} item(ns) novo(s)", "alerta" if pend[0] else "ok")
+        else:
+            ui.card("Unidades ativas", db.query_one(
+                "select count(*) as n from locais where ativo and tipo = 'unidade'")["n"])
+
+    # --- evolução + rosca ---
+    g1, g2 = st.columns([3, 2])
+    ev = db.query(
+        f"""select to_char(data_emissao, 'YYYY-MM') as mes, n.tipo, sum(valor_total)::float as valor
+            from nfe n where 1=1 {filtro_nf} group by 1, 2 order by 1 desc limit 24""", params)
+    with g1, st.container(border=True):
+        st.markdown("**Evolução das compras**")
+        st.caption("Valor lançado por mês de emissão (últimos 6 meses)")
+        if ev.empty:
+            st.info("Sem dados para o gráfico.")
+        else:
+            ultimos = sorted(ev["mes"].unique())[-6:]
+            ev = ev[ev["mes"].isin(ultimos)].copy()
+            ev["rotulo"] = ev["mes"].map(_rot)
+            ev["Tipo"] = ev["tipo"].map(ROTULO_TIPO).fillna(ev["tipo"])
+            ui.grafico_mensal(ev, "mes", "rotulo", "valor", "Tipo", {"Produtos": "#1374E9", "Serviços": "#FFD90A"})
+    with g2, st.container(border=True):
+        st.markdown("**Produtos x Serviços**")
+        st.caption(f"Compras de {_rot(mes)}")
+        _donut_tipo(nf)
+
+    # --- top fornecedores, alerta de estoque, resumo por unidade ---
+    h1, h2, h3 = st.columns(3)
+    with h1, st.container(border=True):
+        st.markdown("**Top 5 fornecedores**")
+        st.caption(f"Valor comprado em {_rot(mes)}")
+        _top_fornecedores(nf)
+    with h2, st.container(border=True):
+        st.markdown("**Alerta de estoque**")
+        itens = _alerta_estoque(unidade_id)
+        if itens is None:
+            st.caption("Controle de estoque indisponível neste ambiente.")
+        elif itens.empty:
+            st.caption("Nenhum item em falta ou abaixo do mínimo.")
+        else:
+            st.caption("Itens mais críticos da Central")
+            st.markdown("".join(
+                f"<div class='al-item'><span>{html.escape(str(r.nome))}</span>"
+                f"<span class='al-tag {'falta' if r.saldo <= 0 else 'baixo'}'>"
+                f"{'Em falta' if r.saldo <= 0 else 'Baixo'} · {r.saldo:g}</span></div>"
+                for r in itens.itertuples()), unsafe_allow_html=True)
+    with h3, st.container(border=True):
+        st.markdown("**Resumo por unidade**")
+        st.caption(f"Compras de {_rot(mes)}")
+        por_un = (nf.groupby("unidade").agg(valor=("valor", "sum"), nfs=("valor", "size"))
+                    .reset_index().sort_values("valor", ascending=False))
+        st.dataframe(por_un, hide_index=True, width="stretch", column_config={
+            "unidade": "Unidade", "nfs": st.column_config.NumberColumn("NFs"),
+            "valor": st.column_config.NumberColumn("Valor", format="R$ %.2f")})
 
     if est and est[0]:
         e1, e2, e3 = st.columns(3)
@@ -149,22 +303,6 @@ def _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior):
             ui.card("Itens em falta", est[1], "saldo zerado ou negativo", "perigo" if est[1] else "ok")
         with e3:
             ui.card("Abaixo do mínimo", est[2], "só itens com mínimo definido", "alerta" if est[2] else "ok")
-
-    # evolução dos últimos 6 meses
-    st.subheader("Evolução das compras")
-    ev = db.query(
-        f"""select to_char(data_emissao, 'YYYY-MM') as mes, n.tipo, sum(valor_total)::float as valor
-            from nfe n where 1=1 {filtro_nf} group by 1, 2 order by 1 desc limit 24""", params)
-    if ev.empty:
-        st.info("Sem dados para o gráfico.")
-        return
-    ultimos = sorted(ev["mes"].unique())[-6:]
-    ev = ev[ev["mes"].isin(ultimos)].copy()
-    ev["rotulo"] = ev["mes"].map(_rot)
-    ev["Tipo"] = ev["tipo"].map(ROTULO_TIPO).fillna(ev["tipo"])
-    with st.container(border=True):
-        st.caption("Valor lançado por mês de emissão (últimos 6 meses)")
-        ui.grafico_mensal(ev, "mes", "rotulo", "valor", "Tipo", {"Produtos": ui.AZUL, "Serviços": ui.AMARELO})
 
 
 def _aba_compras(nf, mes):
