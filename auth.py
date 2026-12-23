@@ -102,35 +102,81 @@ def tela_primeiro_acesso():
             st.rerun()
 
 
+_CSS_LOGIN = """
+<style>
+.stApp { background:#EEF4FE; }
+.block-container { max-width:none !important; padding:0 !important; }
+[data-testid="stForm"] { background:transparent; border:0; box-shadow:none; padding:0; }
+[data-testid="stTextInput"] input { background:#FFFFFF; border:1px solid #D3E0F2; border-radius:10px; height:2.7rem; }
+[data-testid="stFormSubmitButton"] button { background:#005BDB; border:0; color:#FFFFFF; height:2.7rem;
+    border-radius:10px; font-weight:700; }
+[data-testid="stFormSubmitButton"] button:hover { background:#0049B3; color:#FFFFFF; }
+.lg-painel { position:fixed; top:0; left:0; bottom:0; width:50vw; box-sizing:border-box; z-index:1; color:#FFFFFF;
+    background:linear-gradient(135deg,#0041A1 0%,#005DB2 50%,#0078C3 100%);
+    padding:2.4rem 2.8rem; display:flex; flex-direction:column; justify-content:space-between; }
+.lg-marca { display:flex; align-items:center; gap:.8rem; font-weight:800; font-size:1.3rem; }
+.lg-marca img { height:40px; width:auto; display:block; }
+.lg-h1 { font-size:2.5rem; font-weight:700; line-height:1.15; max-width:34rem; letter-spacing:-.02em; }
+.lg-h1 span { color:#FFD90A; }
+.lg-sub { margin-top:1rem; font-size:1.02rem; color:#D6E6F8; max-width:28rem; line-height:1.5; }
+.lg-rodape { font-size:.85rem; color:#BCD3EE; }
+.lg-espaco { height:max(2rem, calc(50vh - 215px)); }
+.lg-titulo { font-size:1.75rem; font-weight:800; color:#0A2540; margin-bottom:.15rem; }
+.lg-subtitulo { font-size:.92rem; color:#6B7A90; margin-bottom:1.4rem; }
+.lg-mobile { display:none; }
+@media (max-width: 640px) {
+    .lg-painel { display:none; }
+    .lg-mobile { display:block; margin:1rem .8rem 0 .8rem; }
+    .lg-espaco { height:.5rem; }
+    .block-container { padding:0 .8rem 2rem .8rem !important; }
+}
+</style>
+"""
+
+
 def tela_login():
     import ui  # import local: ui importa auth
 
-    b64 = ui.logo_base64("logo_quadrado.png")
-    marca = (f"<div class='login-marca'><img src='data:image/png;base64,{b64}' alt='Manta'></div>"
-             if b64 else "<div class='login-marca' style='background:#FFD90A'></div>")
-    col = st.columns([1, 1.4, 1])[1]
-    with col:
-        st.markdown("<div class='login-topo'>" + marca +
-                    "<div class='login-titulo'>Gestão Operacional</div>"
-                    "<div class='login-sub'>Manta · acesse com seu login e senha</div></div>",
-                    unsafe_allow_html=True)
-        with st.form("login"):
-            login = st.text_input("Login")
-            senha = st.text_input("Senha", type="password")
-            ok = st.form_submit_button("Entrar", type="primary", width="stretch")
-        st.markdown("<div class='login-rodape'>Acesso restrito à equipe autorizada</div>",
-                    unsafe_allow_html=True)
-        if ok:
-            u = _carregar_usuario(login) if login else None
-            if u and u["ativo"] and conferir_senha(senha, u["senha_hash"]):
-                dados = dict(u)
-                dados.pop("senha_hash", None)
-                st.session_state["usuario"] = dados
-                db.registrar("login", "usuarios", u["id"])
-                st.rerun()
-            else:
-                time.sleep(1.5)  # dificulta tentativa e erro
-                st.error("Login ou senha incorretos.")
+    marca = ui.logo_base64("logo_marca_amarela.png")
+    quadrado = ui.logo_base64("logo_quadrado.png")
+    img_marca = f"<img src='data:image/png;base64,{marca}' alt='Manta'>" if marca else ""
+    img_quad = (f"<div class='login-marca'><img src='data:image/png;base64,{quadrado}' alt='Manta'></div>"
+                if quadrado else "")
+    st.markdown(
+        _CSS_LOGIN
+        + "<div class='lg-painel'>"
+          f"<div class='lg-marca'>{img_marca}<span>Manta Gestão</span></div>"
+          "<div><div class='lg-h1'>Compras, Estoque e Operações<span>.</span></div>"
+          "<div class='lg-sub'>Uma única base de dados no lugar de planilhas e mensagens soltas.</div></div>"
+          "<div class='lg-rodape'>Manta Escola de Natação</div></div>"
+          # versão para celular (o painel azul some)
+          f"<div class='lg-mobile'><div class='login-topo'>{img_quad}"
+          "<div class='login-titulo'>Compras, Estoque e Operações</div>"
+          "<div class='login-sub'>Manta Gestão</div></div></div>",
+        unsafe_allow_html=True)
+
+    _, direita = st.columns([1, 1])
+    with direita:
+        st.markdown("<div class='lg-espaco'></div>", unsafe_allow_html=True)
+        _, meio, _ = st.columns([1, 3, 1])
+        with meio:
+            st.markdown("<div class='lg-titulo'>Entrar</div>"
+                        "<div class='lg-subtitulo'>Acesse o painel de gestão.</div>", unsafe_allow_html=True)
+            with st.form("login"):
+                login = st.text_input("Login")
+                senha = st.text_input("Senha", type="password")
+                ok = st.form_submit_button("Entrar", type="primary", width="stretch")
+            if ok:
+                u = _carregar_usuario(login) if login else None
+                if u and u["ativo"] and conferir_senha(senha, u["senha_hash"]):
+                    dados = dict(u)
+                    dados.pop("senha_hash", None)
+                    st.session_state["usuario"] = dados
+                    db.registrar("login", "usuarios", u["id"])
+                    st.rerun()
+                else:
+                    time.sleep(1.5)  # dificulta tentativa e erro
+                    st.error("Login ou senha incorretos.")
 
 
 def tela_trocar_senha(obrigatoria: bool = False):

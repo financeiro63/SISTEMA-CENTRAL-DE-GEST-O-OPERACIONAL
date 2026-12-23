@@ -25,8 +25,8 @@ UNIDADES_MEDIDA = ["un", "cx", "pct", "fd", "rl", "par", "kit", "l", "ml", "kg",
 
 CSS = f"""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-html, body, .stApp {{ font-family: 'Inter', 'Segoe UI', sans-serif; }}
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+html, body, .stApp {{ font-family: 'Manrope', 'Inter', 'Segoe UI', sans-serif; }}
 footer {{ visibility: hidden; }}
 
 /* ---- área principal ---- */
@@ -192,8 +192,8 @@ _EIXO_MOEDA = ("datum.value >= 1000 ? 'R$ ' + replace(format(datum.value / 1000,
 def _tema(chart):
     return (chart.configure_view(stroke=None)
             .configure_axis(labelColor="#4A5A70", titleColor=CINZA, gridColor="#E8EEF6", domain=False,
-                            tickColor="#E8EEF6", labelFontSize=12, labelFont="Inter")
-            .configure_legend(labelColor="#4A5A70", titleColor=CINZA, labelFont="Inter", orient="top",
+                            tickColor="#E8EEF6", labelFontSize=12, labelFont="Manrope")
+            .configure_legend(labelColor="#4A5A70", titleColor=CINZA, labelFont="Manrope", orient="top",
                               title=None))
 
 
