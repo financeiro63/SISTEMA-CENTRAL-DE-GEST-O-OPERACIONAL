@@ -3,7 +3,7 @@ primaryColor = "#2A6CB6"
 backgroundColor = "#F4F7FB"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#16233A"
-font = "sans serif"
+font = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
 baseRadius = "0.6rem"
 borderColor = "#E1E8F2"
 
