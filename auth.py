@@ -105,6 +105,8 @@ def tela_primeiro_acesso():
 _CSS_LOGIN = """
 <style>
 .stApp { background:#EEF4FE; }
+[data-testid="stHeader"] { background:transparent !important; }
+[data-testid="stToolbar"], [data-testid="stDecoration"] { display:none !important; }
 .block-container { max-width:none !important; padding:0 !important; }
 [data-testid="stForm"] { background:transparent; border:0; box-shadow:none; padding:0; }
 [data-testid="stTextInput"] input { background:#FFFFFF; border:1px solid #D3E0F2; border-radius:10px; height:2.7rem; }
@@ -116,7 +118,7 @@ _CSS_LOGIN = """
     padding:2.4rem 2.8rem; display:flex; flex-direction:column; justify-content:space-between; }
 .lg-marca { display:flex; align-items:center; gap:.8rem; font-weight:800; font-size:1.3rem; }
 .lg-marca img { height:40px; width:auto; display:block; }
-.lg-h1 { font-size:2.5rem; font-weight:700; line-height:1.15; max-width:34rem; letter-spacing:-.02em; }
+.lg-h1 { font-size:clamp(2.2rem, 3vw, 3.3rem); font-weight:700; line-height:1.15; max-width:34rem; letter-spacing:-.02em; }
 .lg-h1 span { color:#FFD90A; }
 .lg-sub { margin-top:1rem; font-size:1.02rem; color:#D6E6F8; max-width:28rem; line-height:1.5; }
 .lg-rodape { font-size:.85rem; color:#BCD3EE; }
