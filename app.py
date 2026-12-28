@@ -86,7 +86,9 @@ compras = [P(notas.render, title="Notas fiscais", icon=":material/receipt_long:"
 atalhos = []
 if usuario["perfil"] in ("gestor", "compras"):
     _pend = solicitacoes.contagem()
-    topo[""] += [P(estoque.render, title="Estoque", icon=":material/warehouse:", url_path="estoque"),
+    _pg_estoque = P(estoque.render, title="Estoque", icon=":material/warehouse:", url_path="estoque")
+    st.session_state["_pg_estoque"] = _pg_estoque
+    topo[""] += [_pg_estoque,
                  P(solicitacoes.render, title="Pedidos" + (f" ({_pend})" if _pend else ""),
                    icon=":material/inbox:", url_path="pedidos")]
     atalhos = [P(links_gerentes.render, ocultar=True, title="Links dos gerentes",
