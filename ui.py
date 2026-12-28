@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
+import html
+
 import streamlit as st
 
 import auth
@@ -125,6 +127,18 @@ button[kind="primary"]:hover {{ background:{AZUL_ESCURO}; border-color:{AZUL_ESC
 .login-sub {{ text-align:center; font-size:.88rem; color:#9FB4CF; margin-top:.25rem; }}
 .login-rodape {{ text-align:center; font-size:.74rem; color:{CINZA}; margin-top:1.2rem; }}
 
+
+/* ---- navegação no topo e rodapé (etapa 2A) ---- */
+[data-testid="stHeader"] {{ background:#FFFFFF; box-shadow:0 2px 12px rgba(10,37,64,.08); }}
+.rodape-marca {{ display:flex; align-items:center; gap:.7rem; }}
+.rodape-marca .m {{ width:38px; height:38px; border-radius:10px; background:#FFC700; color:{MARINHO};
+    font-weight:800; font-size:1.3rem; display:flex; align-items:center; justify-content:center; }}
+.rodape-marca .n {{ font-weight:800; font-size:1.15rem; color:{MARINHO}; line-height:1; }}
+.rodape-marca .s {{ font-size:.55rem; letter-spacing:.2em; color:{CINZA}; margin-top:.25rem; }}
+.rodape-txt {{ font-size:.8rem; color:#3F4F66; line-height:1.6; margin-top:.8rem; }}
+.rodape-tit {{ font-size:.68rem; font-weight:800; letter-spacing:.08em; color:{CINZA}; margin-bottom:.4rem; }}
+.rodape-fim {{ font-size:.75rem; color:{CINZA}; }}
+
 /* ---- celular ---- */
 @media (max-width: 640px) {{
     .block-container {{ padding:4.2rem .8rem 2rem .8rem; }}
@@ -136,8 +150,57 @@ button[kind="primary"]:hover {{ background:{AZUL_ESCURO}; border-color:{AZUL_ESC
 """
 
 
+CSS_PADRAO = """
+<style>
+/* ---- padrão visual único (igual à Visão geral) ---- */
+.stApp { background:#F3F6FE; }
+/* título de TODA página = faixa azul-marinho com a foto do nadador */
+.stApp h1, .pg-head {
+    background:__FUNDO__ !important; background-color:#021432 !important;
+    color:#FFFFFF !important; border:0 !important; border-bottom:4px solid #FFD90A !important;
+    border-radius:18px !important; padding:1.5rem 1.8rem !important; margin:0 0 1.2rem 0 !important;
+    min-height:92px; box-shadow:0 2px 10px rgba(10,37,64,.12);
+}
+.stApp h1 { display:flex; align-items:center; font-size:1.65rem !important; font-weight:800 !important; }
+.stApp h1 * { color:#FFFFFF !important; }
+.pg-head { display:flex; align-items:center; justify-content:space-between; }
+.pg-head .t { color:#FFFFFF !important; font-size:1.65rem; font-weight:800; }
+.pg-head .s { color:#C9D8F2 !important; }
+.pg-head .tag { background:#FFFFFF !important; color:#0A2540 !important; box-shadow:0 2px 8px rgba(0,0,0,.18); }
+/* cartões, blocos e tabelas: cantos 16 e sombra suave */
+.card { border-radius:16px; border:1px solid #E3EAF6; box-shadow:0 2px 10px rgba(10,37,64,.07); }
+.card::before { display:none; }
+.card.ok::before, .card.alerta::before, .card.perigo::before { display:block; }
+.card .valor { font-size:1.75rem; font-weight:800; }
+[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stForm"], [data-testid="stExpander"],
+[data-testid="stMetric"] { border-radius:16px !important; box-shadow:0 2px 10px rgba(10,37,64,.07); }
+[data-testid="stDataFrame"] { border-radius:14px; }
+/* abas em pílula */
+[data-baseweb="tab-list"] { border-bottom:0; gap:.4rem; }
+[data-baseweb="tab"] { border-radius:999px; background:#FFFFFF; border:1px solid #E3EAF6; padding:.45rem 1.1rem; }
+[data-baseweb="tab"][aria-selected="true"] { background:#021432; color:#FFFFFF; border-color:#021432; }
+[data-baseweb="tab"][aria-selected="true"] p { color:#FFFFFF; }
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display:none; }
+/* botões */
+button[kind="primary"] { background:#1374E9; border-color:#1374E9; border-radius:10px; }
+button[kind="primary"]:hover { background:#0F5FC2; border-color:#0F5FC2; }
+@media (max-width: 640px) {
+    .stApp h1, .pg-head { padding:1.1rem 1.1rem !important; min-height:72px; border-radius:14px !important; }
+    .stApp h1, .pg-head .t { font-size:1.2rem !important; }
+}
+</style>
+"""
+
+
+def _estilo_padrao() -> str:
+    foto = logo_base64("banner_nadador.jpg")
+    fundo = ("linear-gradient(90deg,#021432 0%,#021432 34%,rgba(2,20,50,.55) 56%,rgba(2,20,50,0) 80%),"
+             f"url(data:image/jpeg;base64,{foto}) right center/auto 100% no-repeat,#021432") if foto else "#021432"
+    return CSS_PADRAO.replace("__FUNDO__", fundo)
+
+
 def aplicar_estilo():
-    st.markdown(CSS, unsafe_allow_html=True)
+    st.markdown(CSS + _estilo_padrao(), unsafe_allow_html=True)
 
 
 def caminho_asset(nome: str) -> str | None:
@@ -314,3 +377,29 @@ def vazio_para_none(v):
 def sem_permissao():
     st.error("Você não tem permissão para acessar esta página.")
     st.stop()
+
+
+def rodape(cadastros: list, admin: list, atalhos: list, usuario: dict, sair):
+    """Rodapé claro (sem faixa azul): marca, links de Cadastros / Administração / Atalhos e Sair.
+    As listas recebem objetos st.Page (podem estar ocultos no menu do topo)."""
+    st.markdown("<div style='height:2rem'></div>", unsafe_allow_html=True)
+    st.divider()
+    c0, c1, c2, c3 = st.columns([2.2, 1, 1, 1])
+    with c0:
+        st.markdown("<div class='rodape-marca'><div class='m'>M</div><div><div class='n'>MANTA"
+                    "<span style='color:#FFC700'>.</span></div><div class='s'>GESTÃO OPERACIONAL</div></div></div>"
+                    "<div class='rodape-txt'>Uma gestão mais simples. Compras, estoque e operações num só lugar.</div>",
+                    unsafe_allow_html=True)
+    for col, titulo, paginas in ((c1, "CADASTROS", cadastros), (c2, "ADMINISTRAÇÃO", admin), (c3, "ATALHOS", atalhos)):
+        with col:
+            st.markdown(f"<div class='rodape-tit'>{titulo}</div>", unsafe_allow_html=True)
+            for p in paginas:
+                st.page_link(p, label=p.title, icon=p.icon)
+    f1, f2 = st.columns([4, 1])
+    with f1:
+        nome = html.escape(str(usuario.get("nome", "")))
+        st.markdown(f"<div class='rodape-fim'>Manta Escola de Natação · conectado como <b>{nome}</b></div>",
+                    unsafe_allow_html=True)
+    with f2:
+        if st.button("Sair", width="stretch", icon=":material/logout:", key="rodape_sair"):
+            sair()

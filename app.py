@@ -59,47 +59,68 @@ if usuario.get("trocar_senha"):
     auth.tela_trocar_senha(obrigatoria=True)
     st.stop()
 
-# ---- Menu conforme o perfil -----------------------------------------
-P = st.Page
-paginas = {
-    "Principal": [P(dashboard.render, title="Dashboard", icon=":material/dashboard:", default=True)],
-    "Compras": [P(notas.render, title="Notas Fiscais", icon=":material/receipt_long:", url_path="notas"),
-                P(itens.render, title="Itens comprados", icon=":material/shopping_cart:", url_path="itens")],
-}
+# ---- Menu conforme o perfil (navegação no topo; o resto vai para o rodapé) -----------
+def _probe():
+    pass
+
+
+try:                                  # Streamlit novo: páginas podem ficar fora do menu (visibility="hidden")
+    st.Page(_probe, visibility="hidden")
+    _OCULTA_OK = True
+except TypeError:
+    _OCULTA_OK = False
+
+
+def _pagina(fn, ocultar=False, **kw):
+    """st.Page; páginas 'ocultas' ficam fora do menu do topo e aparecem só no rodapé."""
+    if ocultar and _OCULTA_OK:
+        return st.Page(fn, visibility="hidden", **kw)
+    return st.Page(fn, **kw)
+
+
+P = _pagina
+pagina_inicial = P(dashboard.render, title="Visão geral", icon=":material/dashboard:", default=True)
+topo = {"": [pagina_inicial]}
+compras = [P(notas.render, title="Notas fiscais", icon=":material/receipt_long:", url_path="notas"),
+           P(itens.render, title="Itens comprados", icon=":material/shopping_cart:", url_path="itens")]
+atalhos = []
 if usuario["perfil"] in ("gestor", "compras"):
     _pend = solicitacoes.contagem()
-    paginas["Estoque e pedidos"] = [
-        P(estoque.render, title="Estoque", icon=":material/warehouse:", url_path="estoque"),
-        P(solicitacoes.render, title="Pedidos" + (f" ({_pend})" if _pend else ""),
-          icon=":material/inbox:", url_path="pedidos"),
-        P(links_gerentes.render, title="Links dos gerentes", icon=":material/link:", url_path="links"),
-    ]
-_cadastros = [
-    P(unidades.render, title="Unidades", icon=":material/apartment:", url_path="unidades"),
-    P(produtos.render, title="Produtos", icon=":material/inventory_2:", url_path="produtos"),
-    P(fornecedores.render, title="Fornecedores", icon=":material/local_shipping:", url_path="fornecedores"),
-]
-paginas["Cadastros"] = [_cadastros[1]] if usuario["perfil"] == "gerente" else _cadastros  # gerente só consulta produtos
+    topo[""] += [P(estoque.render, title="Estoque", icon=":material/warehouse:", url_path="estoque"),
+                 P(solicitacoes.render, title="Pedidos" + (f" ({_pend})" if _pend else ""),
+                   icon=":material/inbox:", url_path="pedidos")]
+    atalhos = [P(links_gerentes.render, ocultar=True, title="Links dos gerentes",
+                 icon=":material/link:", url_path="links")]
+topo["Compras"] = compras
 
-admin = [P(conta.render, title="Minha conta", icon=":material/person:", url_path="conta")]
+_cadastros = [
+    P(unidades.render, ocultar=True, title="Unidades", icon=":material/apartment:", url_path="unidades"),
+    P(produtos.render, ocultar=True, title="Produtos", icon=":material/inventory_2:", url_path="produtos"),
+    P(fornecedores.render, ocultar=True, title="Fornecedores", icon=":material/local_shipping:", url_path="fornecedores"),
+]
+cadastros = [_cadastros[1]] if usuario["perfil"] == "gerente" else _cadastros  # gerente só consulta produtos
+
+admin = [P(conta.render, ocultar=True, title="Minha conta", icon=":material/person:", url_path="conta")]
 if usuario["perfil"] == "gestor":
     admin = [
-        P(usuarios.render, title="Usuários", icon=":material/manage_accounts:", url_path="usuarios"),
-        P(backup.render, title="Backup", icon=":material/backup:", url_path="backup"),
+        P(usuarios.render, ocultar=True, title="Usuários", icon=":material/manage_accounts:", url_path="usuarios"),
+        P(backup.render, ocultar=True, title="Backup", icon=":material/backup:", url_path="backup"),
     ] + admin
-paginas["Administração"] = admin
 
-with st.sidebar:
-    st.markdown(
-        f"<div class='user-box'><div class='n'>{usuario['nome']}</div>"
-        f"<div class='p'>{auth.PERFIS[usuario['perfil']]}"
-        + (f" · {usuario['local_nome']}" if usuario.get("local_nome") else "")
-        + "</div></div>", unsafe_allow_html=True)
-    if st.button("Sair", width="stretch", icon=":material/logout:"):
-        auth.sair()
-
-_logo = ui.caminho_asset("logo_marca_amarela.png")
+ocultas = atalhos + cadastros + admin
+_logo = ui.caminho_asset("logo_quadrado.png")
 if _logo:
     st.logo(_logo, size="large")
 
-st.navigation(paginas).run()
+menu = {**topo}
+if _OCULTA_OK:
+    menu[""] = topo[""] + ocultas        # ocultas não aparecem no topo, mas continuam acessíveis
+else:
+    menu["Mais"] = ocultas               # versão antiga do Streamlit: ficam num grupo "Mais"
+try:
+    pg = st.navigation(menu, position="top")
+except TypeError:                        # Streamlit sem navegação no topo: volta ao menu lateral
+    pg = st.navigation({"Principal": topo[""], "Compras": compras, "Mais": ocultas})
+pg.run()
+
+ui.rodape(cadastros, admin, atalhos, usuario, auth.sair)
