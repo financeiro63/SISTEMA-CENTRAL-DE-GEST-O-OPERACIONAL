@@ -171,11 +171,11 @@ CSS_PADRAO = """
 [data-testid="stDataFrame"] { border-radius:14px; }
 /* abas em pílula (seletores por papel ARIA e data-testid: valem em várias versões do Streamlit) */
 [role="tablist"] { border-bottom:0 !important; gap:.4rem; }
-button[role="tab"], button[data-testid="stTab"] { border-radius:999px !important; background:#FFFFFF !important;
+[role="tab"], [data-testid="stTab"] { border-radius:999px !important; background:#FFFFFF !important;
     border:1px solid #E3EAF6 !important; padding:.45rem 1.1rem !important; height:auto !important; }
-button[role="tab"][aria-selected="true"], button[data-testid="stTab"][aria-selected="true"] {
+[role="tab"][aria-selected="true"], [data-testid="stTab"][aria-selected="true"] {
     background:#021432 !important; border-color:#021432 !important; }
-button[role="tab"][aria-selected="true"] *, button[data-testid="stTab"][aria-selected="true"] * { color:#FFFFFF !important; }
+[role="tab"][aria-selected="true"] *, [data-testid="stTab"][aria-selected="true"] * { color:#FFFFFF !important; }
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display:none !important; }
 /* botões */
 button[kind="primary"] { background:#1374E9; border-color:#1374E9; border-radius:10px; }
