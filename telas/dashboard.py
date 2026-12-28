@@ -44,20 +44,14 @@ _CSS_DASH = """<style>
 .kp-sp svg{width:100%;height:100%;display:block;}
 .st-key-topo_dash{position:relative;}
 .dash-data{align-self:flex-start;margin-top:1.6rem;}
-.dash-banner{box-sizing:border-box;}
+.dash-banner{box-sizing:border-box;margin-bottom:1.3rem;}
 .st-key-f_mes,.st-key-f_uni{position:absolute;top:112px;width:190px;z-index:6;}
 .st-key-f_uni{left:calc(2rem + 36.5rem);} .st-key-f_mes{left:calc(2rem + 36.5rem + 202px);}
 .st-key-f_mes [data-testid="stWidgetLabel"],.st-key-f_uni [data-testid="stWidgetLabel"]{display:none;}
 .st-key-f_mes [data-baseweb="select"]>div,.st-key-f_uni [data-baseweb="select"]>div{background-color:#fff;border:0;
  border-radius:14px;font-weight:700;font-size:.9rem;height:44px;min-height:44px;box-shadow:0 2px 10px rgba(10,37,64,.18);}
-.st-key-topo_dash [data-testid="stTabs"]{margin-top:-4.6rem;position:relative;z-index:4;}
-.st-key-topo_dash [role="tablist"]{padding-left:2rem;}
-.st-key-topo_dash [role="tabpanel"]{padding-top:2.2rem;}
 @media (max-width:900px){
  .st-key-f_mes,.st-key-f_uni{position:static;width:auto;margin:.3rem 0;left:auto;right:auto;}
- .st-key-topo_dash [data-testid="stTabs"]{margin-top:0;}
- .st-key-topo_dash [role="tablist"]{padding-left:0;}
- .st-key-topo_dash [role="tabpanel"]{padding-top:1rem;}
  .dash-banner{min-height:150px;}
 }
 .bx-h{display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem;}
@@ -121,7 +115,6 @@ def _hoje() -> str:
 
 def _banner():
     u = auth.usuario_atual() or {}
-    nome = html.escape(str(u.get("nome") or "").split(" ")[0])
     foto = ui.logo_base64("banner_nadador.jpg")
     fundo = ("linear-gradient(90deg,#F2F6FE calc(100% - 585px),rgba(242,246,254,0) calc(100% - 400px)),"
              f"url(data:image/jpeg;base64,{foto}) right center/auto 100% no-repeat,#F2F6FE") if foto else "#F2F6FE"
@@ -130,7 +123,7 @@ def _banner():
     cal = ("<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#0A1F44' stroke-width='2' "
            "stroke-linecap='round'><rect x='3' y='5' width='18' height='16' rx='3'/><path d='M3 10h18M8 3v4M16 3v4'/></svg>")
     _md(f"<div class='dash-banner' style=\"background:{fundo}\"><div>"
-        f"<div class='dash-ola'>Olá{', ' + nome if nome else ''}! 👋</div>"
+        f"<div class='dash-ola'>Olá, Gestor Manta!</div>"
         f"<div class='dash-sub'>Veja como está a sua operação hoje.</div></div>"
         f"<div class='dash-data'>{cal}{data}</div></div>", unsafe_allow_html=True)
 
@@ -158,19 +151,16 @@ def render():
             if meses:
                 mes = st.selectbox("Mês de emissão", meses, format_func=_rot, key="dash_mes")
 
-        aba_res, aba_comp, aba_est, aba_cat = st.tabs([":material/bar_chart: Visão geral", ":material/shopping_cart: Compras",
-                                                       ":material/inventory_2: Estoque", ":material/category: Categorias"])
         nf = _nfs_do_mes(mes, filtro_nf, params) if mes else None
         anterior = _total_mes_anterior(meses, mes, filtro_nf, params) if mes else None
+        _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior)
 
-        with aba_res:
-            _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior)
-        with aba_comp:
-            _aba_compras(nf, mes)
-        with aba_est:
-            _aba_estoque(unidade_id)
-        with aba_cat:
-            _aba_categorias(unidade_id, unidade_nome)
+
+def render_categorias():
+    """Página 'Categorias' (antes era uma aba dentro da Visão geral)."""
+    st.title("Categorias")
+    unidade_id, unidade_nome = ui.filtro_unidade("cat_unidade")
+    _aba_categorias(unidade_id, unidade_nome)
 
 
 # ---------------------------------------------------------------------
