@@ -120,10 +120,14 @@ if _OCULTA_OK:
     menu[""] = topo[""] + ocultas        # ocultas não aparecem no topo, mas continuam acessíveis
 else:
     menu["Mais"] = ocultas               # versão antiga do Streamlit: ficam num grupo "Mais"
+_menu_proprio = True
 try:
     pg = st.navigation(menu, position="top")
 except TypeError:                        # Streamlit sem navegação no topo: volta ao menu lateral
+    _menu_proprio = False
     pg = st.navigation({"Principal": topo[""], "Compras": compras, "Mais": ocultas})
+if _menu_proprio:                        # barra do Streamlit escondida: menu próprio no início da página
+    ui.menu_topo(topo[""] + compras)
 pg.run()
 
 ui.rodape(cadastros, admin, atalhos, usuario, auth.sair)

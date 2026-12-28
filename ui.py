@@ -174,7 +174,7 @@ CSS_PADRAO = """
 [role="tab"], [data-testid="stTab"] { border-radius:999px !important; background:#FFFFFF !important;
     border:1px solid #E3EAF6 !important; padding:.45rem 1.1rem !important; height:auto !important; }
 [role="tab"][aria-selected="true"], [data-testid="stTab"][aria-selected="true"] {
-    background:#021432 !important; border-color:#021432 !important; }
+    background:#021432 !important; border-color:#021432 !important; color:#FFFFFF !important; }
 [role="tab"][aria-selected="true"] *, [data-testid="stTab"][aria-selected="true"] * { color:#FFFFFF !important; }
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display:none !important; }
 /* botões */
@@ -415,6 +415,34 @@ def vazio_para_none(v):
 def sem_permissao():
     st.error("Você não tem permissão para acessar esta página.")
     st.stop()
+
+
+_CSS_MENU = """<style>
+header[data-testid="stHeader"] { display:none !important; }
+.block-container { padding-top: 1.3rem !important; }
+.st-key-menu_pag { margin-bottom:.9rem; gap:.4rem !important; flex-wrap:wrap; }
+.st-key-menu_pag a[data-testid="stPageLink-NavLink"] { background:#FFFFFF; border:1px solid #E3EAF6; border-radius:999px;
+    padding:.4rem 1rem; width:auto; box-shadow:0 1px 4px rgba(10,37,64,.06); }
+.st-key-menu_pag a[data-testid="stPageLink-NavLink"] p { font-weight:600; color:#16233A; }
+.st-key-menu_pag a[aria-current="page"] { background:#021432 !important; border-color:#021432 !important; }
+.st-key-menu_pag a[aria-current="page"] *, .st-key-menu_pag a[aria-current="page"] p { color:#FFFFFF !important; }
+</style>"""
+
+
+def menu_topo(paginas):
+    """Menu próprio (botões) no início de cada página. Usado com a barra do Streamlit escondida."""
+    st.markdown(_CSS_MENU, unsafe_allow_html=True)
+    try:
+        caixa = st.container(horizontal=True, key="menu_pag")
+        partes = [caixa] * len(paginas)
+    except TypeError:                                   # Streamlit sem contêiner horizontal: usa colunas
+        partes = st.columns(len(paginas) + 2)[:len(paginas)]
+    for p, parte in zip(paginas, partes):
+        with parte:
+            try:
+                st.page_link(p, label=p.title, icon=p.icon)
+            except Exception:
+                pass
 
 
 def rodape(cadastros: list, admin: list, atalhos: list, usuario: dict, sair):
