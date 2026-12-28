@@ -88,9 +88,10 @@ if usuario["perfil"] in ("gestor", "compras"):
     _pend = solicitacoes.contagem()
     _pg_estoque = P(estoque.render, title="Estoque", icon=":material/warehouse:", url_path="estoque")
     st.session_state["_pg_estoque"] = _pg_estoque
-    topo[""] += [_pg_estoque,
-                 P(solicitacoes.render, title="Pedidos" + (f" ({_pend})" if _pend else ""),
-                   icon=":material/inbox:", url_path="pedidos")]
+    _pg_pedidos = P(solicitacoes.render, title="Pedidos" + (f" ({_pend})" if _pend else ""),
+                    icon=":material/inbox:", url_path="pedidos")
+    st.session_state["_pg_pedidos"] = _pg_pedidos
+    topo[""] += [_pg_estoque, _pg_pedidos]
     atalhos = [P(links_gerentes.render, ocultar=True, title="Links dos gerentes",
                  icon=":material/link:", url_path="links")]
 topo["Compras"] = compras
