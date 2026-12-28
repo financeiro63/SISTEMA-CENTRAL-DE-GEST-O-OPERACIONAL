@@ -11,6 +11,9 @@ def render():
     pode_editar = auth.tem_perfil("gestor")
 
     df = db.locais(somente_ativos=False)
+    ui.cartoes([("Unidades ativas", int(((df["tipo"] == "unidade") & df["ativo"]).sum()), "com compras e estoque", "ok"),
+                ("Central (depósito)", int((df["tipo"] == "central").sum()), "guarda a mercadoria"),
+                ("Unidades inativas", int((~df["ativo"]).sum()), "fora de uso", "inativo" if (~df["ativo"]).sum() else "")])
     tabela = df.assign(
         tipo=df["tipo"].map({"unidade": "Unidade", "central": "Central (depósito)"}),
         recebe_via_central=df["recebe_via_central"].map({True: "Sim", False: "Não"}),

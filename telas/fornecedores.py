@@ -95,6 +95,11 @@ def render():
     st.title("Fornecedores")
     pode_editar = auth.tem_perfil("gestor", "compras")
     df = _carregar()
+    _fa = df[df["ativo"]]
+    ui.cartoes([("Fornecedores ativos", len(_fa), "no cadastro", "ok"),
+                ("Fornecedores inativos", int((~df["ativo"]).sum()), "fora de uso", "inativo" if (~df["ativo"]).sum() else ""),
+                ("Sem categoria vinculada", int((_fa["categorias"] == "").sum()), "não aparecem na busca por categoria",
+                 "alerta" if (_fa["categorias"] == "").sum() else "ok")])
 
     # ---- Busca: "quem fornece este tipo de material?" ----------------
     f1, f2, f3 = st.columns([3, 2, 1])

@@ -27,6 +27,10 @@ def render():
         """select u.id, u.nome, u.login, u.perfil, l.nome as unidade, u.ativo, u.trocar_senha
            from usuarios u left join locais l on l.id = u.local_id order by u.nome"""
     )
+    ui.cartoes([("Usuários ativos", int(df["ativo"].sum()), "podem entrar no sistema", "ok"),
+                ("Troca de senha pendente", int((df["trocar_senha"] & df["ativo"]).sum()), "ainda não definiram a senha",
+                 "alerta" if (df["trocar_senha"] & df["ativo"]).sum() else "ok"),
+                ("Usuários inativos", int((~df["ativo"]).sum()), "sem acesso", "inativo" if (~df["ativo"]).sum() else "")])
     st.dataframe(
         df.assign(perfil=df["perfil"].map(auth.PERFIS),
                   ativo=df["ativo"].map({True: "Ativo", False: "Inativo"}),

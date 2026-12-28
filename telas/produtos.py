@@ -101,6 +101,12 @@ def render():
     st.title("Produtos")
     pode_editar = auth.tem_perfil("gestor", "compras")
     df = _carregar()
+    _at = df[df["ativo"]]
+    ui.cartoes([("Produtos ativos", len(_at), "no catálogo", "ok"),
+                ("Sem categoria", int(_at["categoria"].isna().sum()), "revisar no cadastro",
+                 "alerta" if _at["categoria"].isna().sum() else "ok"),
+                ("Sem fornecedor principal", int(_at["fornecedor_principal_id"].isna().sum()), "revisar no cadastro",
+                 "alerta" if _at["fornecedor_principal_id"].isna().sum() else "ok")])
 
     # ---- Busca e filtros --------------------------------------------
     f1, f2, f3 = st.columns([3, 2, 1])

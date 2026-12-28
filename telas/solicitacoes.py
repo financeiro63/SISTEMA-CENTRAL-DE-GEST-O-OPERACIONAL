@@ -278,6 +278,16 @@ def render():
     if u["perfil"] not in ("gestor", "compras"):
         ui.sem_permissao()
     st.title("Pedidos dos gerentes")
+    try:
+        _c = db.query("select status, count(*) as n from solicitacoes group by 1")
+        _n = dict(zip(_c["status"], _c["n"]))
+        _p, _and = int(_n.get("pendente", 0)), sum(int(_n.get(k, 0)) for k in ("aprovado", "pedido_na_central", "comprado"))
+        ui.cartoes([("Pedidos pendentes", _p, "aguardando decisão", "alerta" if _p else "ok"),
+                    ("Em andamento", _and, "aprovados, em compra ou na Central"),
+                    ("Pedidos entregues", int(_n.get("entregue", 0)), "retirados pelos gerentes", "ok"),
+                    ("Pedidos recusados", int(_n.get("recusado", 0)) + int(_n.get("cancelado", 0)), "recusados ou cancelados")])
+    except Exception:
+        pass
     n_novos = db.query_one(SQL_CONTAGEM)["novos"]
     aba1, aba2 = st.tabs(["Pedidos", f"Itens novos ({int(n_novos)})"])
     with aba1:
