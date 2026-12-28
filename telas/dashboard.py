@@ -17,28 +17,72 @@ MESES_LONGOS = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", 
                 "setembro", "outubro", "novembro", "dezembro"]
 
 _CSS_DASH = """<style>
-.dash-banner{background-color:#021432;display:flex;justify-content:space-between;align-items:center;gap:1rem;color:#fff;border-radius:18px;min-height:128px;padding:1.2rem 1.8rem;margin:0 0 1rem 0;box-shadow:0 2px 10px rgba(10,37,64,.12);border-bottom:4px solid #FFD90A;}
-.dash-ola{font-size:1.65rem;font-weight:800;line-height:1.15;color:#fff;}
-.dash-sub{font-size:.95rem;color:#C9D8F2;margin-top:.3rem;}
-.dash-data{font-size:.85rem;font-weight:600;color:#0A2540;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.18);border-radius:999px;padding:.4rem .9rem;white-space:nowrap;}
-.card.escuro{background:#021432 !important;border-color:#021432 !important;}
-.card.escuro .rotulo,.card.escuro .nota{color:#B9C7E0 !important;}
-.card.escuro .valor{color:#fff !important;}
-.rk-item{margin:.55rem 0;}
-.rk-topo{display:flex;justify-content:space-between;gap:.6rem;font-size:.88rem;color:#16233A;}
-.rk-topo b{font-weight:700;}
-.rk-barra{height:7px;background:#E8EEF8;border-radius:99px;margin-top:.3rem;overflow:hidden;}
-.rk-barra>div{height:100%;background:#1374E9;border-radius:99px;}
-.al-item{display:flex;justify-content:space-between;gap:.6rem;align-items:center;font-size:.88rem;padding:.45rem 0;border-bottom:1px solid #EEF2F9;color:#16233A;}
-.al-item:last-child{border-bottom:0;}
-.al-tag{font-size:.72rem;font-weight:700;border-radius:99px;padding:.15rem .55rem;white-space:nowrap;}
-.al-tag.falta{background:#FDE7E5;color:#C8372D;}
-.al-tag.baixo{background:#FFF3D1;color:#8A6500;}
+.dash-banner{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-radius:18px;
+ min-height:150px;padding:1.2rem 2rem;margin:0 0 1.1rem 0;box-shadow:0 2px 10px rgba(10,37,64,.07);}
+.dash-ola{font-size:2rem;font-weight:800;line-height:1.1;color:#0A1F44;}
+.dash-sub{font-size:1.05rem;color:#4A5A70;margin-top:.4rem;}
+.dash-data{display:flex;align-items:center;gap:.5rem;font-size:.9rem;font-weight:700;color:#0A1F44;background:#fff;
+ border-radius:14px;padding:.65rem 1.1rem;white-space:nowrap;box-shadow:0 2px 10px rgba(10,37,64,.12);}
+.kp{position:relative;background:#fff;border-radius:16px;padding:1rem 1.1rem;min-height:140px;overflow:hidden;
+ box-shadow:0 2px 10px rgba(10,37,64,.07);border:1px solid #E3EAF6;}
+.kp.escuro{background:linear-gradient(135deg,#021432,#0A2A5E);border-color:#021432;}
+.kp-ic{position:absolute;left:1.1rem;top:1rem;width:42px;height:42px;border-radius:50%;background:#E6F0FE;
+ display:flex;align-items:center;justify-content:center;}
+.kp.escuro .kp-ic{background:#1374E9;}
+.kp-c{margin-left:54px;position:relative;z-index:2;}
+.kp-d,.kp-n{max-width:56%;}
+.kp-t{font-size:.95rem;font-weight:600;color:#16233A;}
+.kp.escuro .kp-t{color:#E8EFFB;}
+.kp-v{white-space:nowrap;font-size:1.75rem;font-weight:800;color:#0A1F44;line-height:1.15;margin-top:.15rem;}
+.kp.escuro .kp-v{color:#fff;}
+.kp-d{font-size:.82rem;font-weight:700;margin-top:.35rem;color:#12A150;}
+.kp-d.neg{color:#E0392B;} .kp-d.neu{color:#7A8AA3;font-weight:600;}
+.kp-n{font-size:.72rem;color:#7A8AA3;margin-top:.1rem;}
+.kp.escuro .kp-n{color:#B9C7E0;}
+.kp-sp{position:absolute;right:0;bottom:0;width:42%;height:58%;z-index:1;opacity:.95;}
+.kp-sp svg{width:100%;height:100%;display:block;}
+.bx-h{display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem;}
+.bx-ic{width:38px;height:38px;border-radius:50%;background:#E6F0FE;display:flex;align-items:center;justify-content:center;flex:none;}
+.bx-t{font-weight:800;font-size:1.02rem;color:#0A1F44;line-height:1.15;}
+.bx-s{font-size:.78rem;color:#6B7A92;}
+.ln-svg{width:100%;height:auto;display:block;}
+.dn-wrap{display:flex;align-items:center;gap:1.2rem;flex-wrap:wrap;}
+.dn-wrap svg{width:210px;height:210px;flex:none;}
+.dn-leg{flex:1;min-width:150px;}
+.dn-li{display:flex;align-items:center;gap:.55rem;font-size:.88rem;color:#16233A;padding:.28rem 0;}
+.dn-li i{width:11px;height:11px;border-radius:50%;flex:none;display:block;}
+.dn-li span{flex:1;} .dn-li b{font-weight:700;}
+.tp-i{display:grid;grid-template-columns:24px minmax(0,1.3fr) minmax(0,1.5fr) auto;gap:.6rem;align-items:center;
+ padding:.42rem 0;font-size:.88rem;color:#16233A;}
+.tp-n{width:22px;height:22px;border-radius:50%;background:#EEF2F9;color:#5A6B85;font-size:.72rem;font-weight:700;
+ display:flex;align-items:center;justify-content:center;}
+.tp-nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tp-b{height:7px;background:#E8EEF8;border-radius:99px;overflow:hidden;}
+.tp-b>div{height:100%;background:#4C9BF0;border-radius:99px;}
+.tp-v{font-weight:700;text-align:right;}
+.un-i{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.7fr) auto;gap:.6rem;align-items:center;
+ padding:.38rem 0;font-size:.88rem;color:#16233A;}
+.un-b{height:10px;background:#E8EEF8;border-radius:99px;overflow:hidden;}
+.un-b>div{height:100%;background:#0B4FB3;border-radius:99px;}
+.st-key-alerta_est{background-color:#DCE8FC;background-image:linear-gradient(135deg,#E2ECFE,#D2E1FC);
+ border-radius:16px;padding:1.2rem 1.3rem;min-height:300px;box-shadow:0 2px 10px rgba(10,37,64,.07);position:relative;}
+.st-key-alerta_est .al-box{position:absolute;right:1.2rem;bottom:1.1rem;width:104px;}
+.al-tt{font-weight:800;font-size:1.05rem;color:#0A1F44;}
+.al-tx{font-size:1rem;color:#16233A;margin:.9rem 0 1.1rem 0;max-width:62%;line-height:1.35;}
+.st-key-alerta_est a[data-testid="stPageLink-NavLink"]{background:#021432;border-radius:999px;width:fit-content;padding:.45rem 1.1rem;}
+.st-key-alerta_est a[data-testid="stPageLink-NavLink"] *{color:#fff !important;font-weight:700;}
 </style>"""
 
 
 def _rot(m: str) -> str:
     return f"{MESES[int(m[5:])]}/{m[:4]}"
+
+
+def _md(txt, **k):
+    """st.markdown que protege o 'R$' (o Streamlit pode ler dois $ como fórmula)."""
+    if k.get("unsafe_allow_html"):
+        txt = txt.replace("$", "&#36;")
+    return st.markdown(txt, **k)
 
 
 def _saudacao() -> str:
@@ -55,16 +99,21 @@ def _hoje() -> str:
 def _banner():
     u = auth.usuario_atual() or {}
     nome = html.escape(str(u.get("nome") or "").split(" ")[0])
+    m = st.session_state.get("dash_mes") or datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m")
+    try:
+        rot_mes = f"{MESES_LONGOS[int(m[5:])].capitalize()} de {m[:4]}"
+    except Exception:
+        rot_mes = ""
     foto = ui.logo_base64("banner_nadador.jpg")
-    fundo = ("linear-gradient(90deg,#021432 0%,#021432 34%,rgba(2,20,50,.55) 56%,rgba(2,20,50,0) 80%),"
-             f"url(data:image/jpeg;base64,{foto}) right center/auto 100% no-repeat,#021432") if foto else \
-            "linear-gradient(110deg,#021432 0%,#0B2E66 55%,#1374E9 120%)"
-    st.markdown(
-        f"<div class='dash-banner' style=\"background:{fundo}\"><div class='dash-banner-txt'>"
-        f"<div class='dash-ola'>{_saudacao()}{', ' + nome if nome else ''}!</div>"
-        f"<div class='dash-sub'>Visão geral de compras, estoque e pedidos da Manta.</div></div>"
-        f"<div class='dash-data'>{_hoje()}</div></div>",
-        unsafe_allow_html=True)
+    fundo = ("linear-gradient(90deg,#F2F6FE calc(100% - 585px),rgba(242,246,254,0) calc(100% - 400px)),"
+             f"url(data:image/jpeg;base64,{foto}) right center/auto 100% no-repeat,#F2F6FE") if foto else "#F2F6FE"
+    cal = ("<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#0A1F44' stroke-width='2' "
+           "stroke-linecap='round'><rect x='3' y='5' width='18' height='16' rx='3'/><path d='M3 10h18M8 3v4M16 3v4'/></svg>")
+    _md(
+        f"<div class='dash-banner' style=\"background:{fundo}\"><div>"
+        f"<div class='dash-ola'>Olá{', ' + nome if nome else ''}! 👋</div>"
+        f"<div class='dash-sub'>Veja como está a sua operação hoje.</div></div>"
+        f"<div class='dash-data'>{cal}{rot_mes}</div></div>", unsafe_allow_html=True)
 
 
 def render():
@@ -153,61 +202,198 @@ def _resumo_estoque(unidade_id):
 # ---------------------------------------------------------------------
 # Abas
 # ---------------------------------------------------------------------
-def _top_fornecedores(nf, n=5):
-    t = nf.groupby("fornecedor")["valor"].sum().sort_values(ascending=False).head(n)
-    if t.empty:
-        st.caption("Sem compras no mês.")
-        return
-    mx = float(t.max()) or 1.0
-    linhas = "".join(
-        f"<div class='rk-item'><div class='rk-topo'><span>{html.escape(str(f))}</span><b>{ui.moeda(v)}</b></div>"
-        f"<div class='rk-barra'><div style='width:{max(3, v / mx * 100):.0f}%'></div></div></div>"
-        for f, v in t.items())
-    st.markdown(linhas, unsafe_allow_html=True)
+_ICONES = {
+    "carrinho": "<path d='M3 4h2l2.2 10.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20 8H6'/><circle cx='9.5' cy='20' r='1.3'/><circle cx='17' cy='20' r='1.3'/>",
+    "nota": "<path d='M7 3h8l4 4v14H7z'/><path d='M15 3v4h4M10 12h6M10 16h6'/>",
+    "caixa": "<path d='M12 3l8 4v10l-8 4-8-4V7z'/><path d='M4 7l8 4 8-4M12 11v10'/>",
+    "predio": "<path d='M4 21V8l6-4v17M10 21V10l10 3v8M3 21h18'/><path d='M7 11h0M7 15h0M14 15h0M17 16h0'/>",
+    "lampada": "<path d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z'/>",
+    "troféu": "<path d='M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4'/>",
+    "barras": "<path d='M5 20V11M12 20V5M19 20v-8'/>",
+    "rosca": "<path d='M12 3a9 9 0 1 0 9 9h-9z'/><path d='M15 3.5A9 9 0 0 1 20.5 9H15z'/>",
+}
 
 
-def _alerta_estoque(unidade_id):
-    """Até 5 itens da Central em falta ou abaixo do mínimo. None se o módulo de estoque não existir."""
+def _ic(nome, cor="#1374E9", t=20):
+    return (f"<svg width='{t}' height='{t}' viewBox='0 0 24 24' fill='none' stroke='{cor}' stroke-width='1.9' "
+            f"stroke-linecap='round' stroke-linejoin='round'>{_ICONES[nome]}</svg>")
+
+
+def _suave(pts):
+    """Curva suave (Catmull-Rom → Bézier) por uma lista de pontos."""
+    d = f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"
+    for k in range(len(pts) - 1):
+        p0 = pts[k - 1] if k > 0 else pts[k]
+        p1, p2 = pts[k], pts[k + 1]
+        p3 = pts[k + 2] if k + 2 < len(pts) else p2
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        d += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
+    return d
+
+
+_seq = [0]
+
+
+def _spark(vals, cor, barras=False):
+    """Mini-gráfico do cartão (SVG). Curva com área, ou barras."""
+    vals = [float(v) for v in vals]
+    if len(vals) < 2:
+        return ""
+    _seq[0] += 1
+    gid = f"g{_seq[0]}"
+    W, H = 200, 80
+    lo, hi = (0.0, max(vals) or 1.0) if barras else (min(vals), max(vals))
+    span = (hi - lo) or 1.0
+    if barras:
+        bw = W / (len(vals) * 1.6)
+        gap = (W - bw * len(vals)) / (len(vals) - 1)
+        rs = "".join(
+            f"<rect x='{k * (bw + gap):.1f}' y='{H - max(6, (v - lo) / span * (H - 10)):.1f}' width='{bw:.1f}' "
+            f"height='{max(6, (v - lo) / span * (H - 10)):.1f}' rx='3' fill='{cor}' opacity='{.35 + .65 * (k + 1) / len(vals):.2f}'/>"
+            for k, v in enumerate(vals))
+        return f"<svg viewBox='0 0 {W} {H}' preserveAspectRatio='none'>{rs}</svg>"
+    pts = [(k * W / (len(vals) - 1), H - 8 - (v - lo) / span * (H - 24)) for k, v in enumerate(vals)]
+    linha = _suave(pts)
+    return (f"<svg viewBox='0 0 {W} {H}' preserveAspectRatio='none'><defs><linearGradient id='{gid}' x1='0' y1='0' x2='0' y2='1'>"
+            f"<stop offset='0' stop-color='{cor}' stop-opacity='.35'/><stop offset='1' stop-color='{cor}' stop-opacity='0'/>"
+            f"</linearGradient></defs><path d='{linha} L{W},{H} L0,{H} Z' fill='url(#{gid})'/>"
+            f"<path d='{linha}' fill='none' stroke='{cor}' stroke-width='2.5' stroke-linecap='round' vector-effect='non-scaling-stroke'/></svg>")
+
+
+def _pct(atual, anterior):
+    if anterior in (None, 0) or atual is None:
+        return None
+    return (atual / anterior - 1) * 100
+
+
+def _delta_html(p):
+    if p is None:
+        return "<div class='kp-d neu'>sem mês anterior para comparar</div>"
+    seta = "↗" if p >= 0 else "↘"
+    txt = f"{p:+.1f}%".replace(".", ",")
+    return (f"<div class='kp-d {'neg' if p < 0 else ''}'>{seta} {txt}</div>"
+            f"<div class='kp-n'>em relação ao mês anterior</div>")
+
+
+def _kpi(titulo, valor, icone, p, spark, escuro=False, nota=""):
+    cor_ic = "#FFFFFF" if escuro else "#1374E9"
+    rodape = _delta_html(p) if p is not None or not nota else f"<div class='kp-n'>{nota}</div>"
+    if nota and p is None:
+        rodape = f"<div class='kp-d neu'>{nota}</div>"
+    return (f"<div class='kp{' escuro' if escuro else ''}'><span class='kp-ic'>{_ic(icone, cor_ic)}</span>"
+            f"<div class='kp-c'><div class='kp-t'>{html.escape(titulo)}</div><div class='kp-v'>{valor}</div>{rodape}</div>"
+            f"<div class='kp-sp'>{spark}</div></div>")
+
+
+def _bonito(v):
+    """Passo 'redondo' para o eixo do gráfico (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8 x 10^k)."""
+    import math
+    if v <= 0:
+        return 1.0
+    e = 10 ** math.floor(math.log10(v))
+    for m in (1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10):
+        if v <= m * e:
+            return m * e
+    return 10 * e
+
+
+def _eixo_rot(v):
+    return "0" if v == 0 else (f"{v / 1000:g} mil" if v >= 1000 else f"{v:g}")
+
+
+def _grafico_linha(rotulos, valores, ultimo_rot):
+    """Evolução das compras: curva suave com área, pontos e destaque do último valor (SVG)."""
+    W, H, ml, mr, mt, mb = 820, 290, 64, 26, 44, 36
+    n = len(valores)
+    passo = _bonito((max(valores) * 1.05 or 1) / 4)
+    topo = passo * 4
+    px = lambda k: ml + (k * (W - ml - mr) / (n - 1) if n > 1 else (W - ml - mr) / 2)
+    py = lambda v: H - mb - v / topo * (H - mt - mb)
+    g = []
+    for t in range(5):
+        y = py(t * passo)
+        g.append(f"<line x1='{ml}' y1='{y:.1f}' x2='{W - mr}' y2='{y:.1f}' stroke='#E6ECF6'/>"
+                 f"<text x='{ml - 10}' y='{y + 4:.1f}' text-anchor='end' font-size='12' fill='#5A6B85'>{_eixo_rot(t * passo)}</text>")
+    for k, r in enumerate(rotulos):
+        g.append(f"<line x1='{px(k):.1f}' y1='{mt - 14}' x2='{px(k):.1f}' y2='{H - mb}' stroke='#EEF2F9'/>"
+                 f"<text x='{px(k):.1f}' y='{H - 10}' text-anchor='middle' font-size='12' fill='#5A6B85'>{html.escape(r)}</text>")
+    pts = [(px(k), py(v)) for k, v in enumerate(valores)]
+    if n > 1:
+        linha = _suave(pts)
+        g.append("<defs><linearGradient id='lnA' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#1374E9' stop-opacity='.30'/>"
+                 "<stop offset='1' stop-color='#1374E9' stop-opacity='0'/></linearGradient></defs>")
+        g.append(f"<path d='{linha} L{pts[-1][0]:.1f},{H - mb} L{pts[0][0]:.1f},{H - mb} Z' fill='url(#lnA)'/>")
+        g.append(f"<path d='{linha}' fill='none' stroke='#1374E9' stroke-width='3.5' stroke-linecap='round'/>")
+    for x, y in pts:
+        g.append(f"<circle cx='{x:.1f}' cy='{y:.1f}' r='5.5' fill='#fff' stroke='#1374E9' stroke-width='3'/>")
+    x, y = pts[-1]
+    bw = 112
+    bx = min(max(x - bw / 2, ml), W - mr - bw + 6)
+    g.append(f"<rect x='{bx:.1f}' y='{max(4, y - 44):.1f}' width='{bw}' height='28' rx='8' fill='#fff' stroke='#DCE5F3'/>"
+             f"<text x='{bx + bw / 2:.1f}' y='{max(4, y - 44) + 19:.1f}' text-anchor='middle' font-size='13' font-weight='700' "
+             f"fill='#0A1F44'>{html.escape(ultimo_rot)}</text>")
+    return f"<svg class='ln-svg' viewBox='0 0 {W} {H}' font-family='Manrope,Inter,sans-serif'>{''.join(g)}</svg>"
+
+
+_CORES_CAT = ["#1374E9", "#3FA9F5", "#FFC700", "#D5DAE3"]
+
+
+def _rosca(cats, total, rot_mes):
+    """Compras por categoria: rosca em SVG + legenda com porcentagem."""
+    r, sw = 78, 30
+    circ = []
+    cum = 0.0
+    for (nome, v), cor in zip(cats, _CORES_CAT):
+        p = v / total * 100 if total else 0
+        circ.append(f"<circle cx='105' cy='105' r='{r}' fill='none' stroke='{cor}' stroke-width='{sw}' pathLength='100' "
+                    f"stroke-dasharray='{max(p - .6, 0):.2f} {100 - max(p - .6, 0):.2f}' stroke-dashoffset='{-cum:.2f}' "
+                    f"transform='rotate(-90 105 105)'/>")
+        cum += p
+    centro = (f"<text x='105' y='92' text-anchor='middle' font-size='10.5' fill='#5A6B85'>Total de Compras</text>"
+              f"<text x='105' y='113' text-anchor='middle' font-size='16' font-weight='800' fill='#0A1F44'>{html.escape(ui.moeda(total))}</text>"
+              f"<text x='105' y='132' text-anchor='middle' font-size='10.5' fill='#5A6B85'>{html.escape(rot_mes)}</text>")
+    leg = "".join(
+        f"<div class='dn-li'><i style='background:{cor}'></i><span>{html.escape(str(nome))}</span>"
+        f"<b>{(v / total * 100 if total else 0):.0f}%</b></div>" for (nome, v), cor in zip(cats, _CORES_CAT))
+    return (f"<div class='dn-wrap'><svg viewBox='0 0 210 210' font-family='Manrope,Inter,sans-serif'>"
+            f"<circle cx='105' cy='105' r='{r}' fill='none' stroke='#EEF2F9' stroke-width='{sw}'/>{''.join(circ)}{centro}</svg>"
+            f"<div class='dn-leg'>{leg}</div></div>")
+
+
+def _cab(icone, titulo, sub=""):
+    s = f"<div class='bx-s'>{html.escape(sub)}</div>" if sub else ""
+    return (f"<div class='bx-h'><span class='bx-ic'>{_ic(icone)}</span><div><div class='bx-t'>{html.escape(titulo)}</div>{s}</div></div>")
+
+
+def _qry(sql, params):
+    try:
+        return db.query(sql, params)
+    except Exception:
+        return pd.DataFrame()
+
+
+def _qtd_alerta(unidade_id):
     filtro = "" if unidade_id is None else "and v.unidade_id = :u"
     try:
-        return db.query(
-            f"""select p.nome, v.saldo::float as saldo, coalesce(p.estoque_minimo, 0)::float as minimo,
-                       l.nome as unidade
-                from vw_estoque_unidade v
+        r = db.query_one(
+            f"""select count(*) as n from vw_estoque_unidade v
                 join produtos p on p.id = v.produto_id and p.ativo
-                join locais l on l.id = v.unidade_id
-                where (v.saldo <= 0 or (p.estoque_minimo > 0 and v.saldo <= p.estoque_minimo)) {filtro}
-                order by v.saldo asc, p.nome limit 5""", {"u": unidade_id})
+                where (v.saldo <= 0 or (p.estoque_minimo > 0 and v.saldo <= p.estoque_minimo)) {filtro}""",
+            {"u": unidade_id})
+        return int(r["n"])
     except Exception:
         return None
 
 
-def _donut_tipo(nf):
-    t = nf.assign(Tipo=nf["tipo"].map(ROTULO_TIPO).fillna(nf["tipo"])).groupby("Tipo", as_index=False)["valor"].sum()
-    t = t[t["valor"] > 0]
-    if t.empty:
-        st.caption("Sem compras no mês.")
-        return
-    try:
-        import altair as alt
-        t = t.assign(_fmt=t["valor"].map(ui.moeda))
-        ch = (alt.Chart(t).mark_arc(innerRadius=62, outerRadius=100)
-              .encode(theta=alt.Theta("valor:Q"),
-                      color=alt.Color("Tipo:N", scale=alt.Scale(domain=["Produtos", "Serviços"],
-                                                                range=["#1374E9", "#FFD90A"]),
-                                      legend=alt.Legend(orient="bottom", title=None)),
-                      tooltip=[alt.Tooltip("Tipo:N"), alt.Tooltip("_fmt:N", title="Valor")])
-              .properties(height=240).configure_view(stroke=None))
-        st.altair_chart(ch, theme=None)
-    except Exception:
-        st.dataframe(t[["Tipo", "valor"]], hide_index=True)
+def _janela(meses, mes, n):
+    """Os n últimos meses até o escolhido (n=0: todos)."""
+    ate = [m for m in meses if m <= mes]
+    return ate[-n:] if n else ate
 
 
 def _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior):
     pend = _pendencias()
-    est = _resumo_estoque(unidade_id)
-
-    # faixas de atenção: só aparecem quando há algo a decidir
     n_conf = int(nf["conferir"].sum()) if nf is not None and not nf.empty else 0
     if pend and pend[0]:
         ui.aviso(f"<b>{pend[0]}</b> pedido(s) de gerentes aguardando decisão de Compras.", "alerta")
@@ -215,94 +401,135 @@ def _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior):
         ui.aviso(f"<b>{pend[1]}</b> item(ns) novo(s) sugerido(s) pelos gerentes aguardando cadastro.", "alerta")
     if n_conf:
         ui.aviso(f"<b>{n_conf}</b> NF(s) de {_rot(mes)} marcada(s) para conferir.", "alerta")
-    if est and est[1]:
-        ui.aviso(f"<b>{est[1]}</b> item(ns) da Central com saldo zerado ou negativo.", "perigo")
-    if not (n_conf or (pend and (pend[0] or pend[1])) or (est and est[1])):
-        ui.aviso("Nada pendente no momento.", "ok")
 
     if nf is None:
         st.info("Nenhuma NF lançada ainda.")
         return
 
-    # --- indicadores ---
-    total = nf["valor"].sum()
-    nota, tend = "valor das NFs lançadas", ""
-    ant_mes, ant_val = anterior if anterior else (None, None)
-    if ant_val:
-        pct = (total / ant_val - 1) * 100
-        nota, tend = f"{pct:+.0f}% vs {_rot(ant_mes)}", ("down" if pct > 0 else "up")  # gasto maior = atenção
+    ser = _qry(f"""select to_char(n.data_emissao, 'YYYY-MM') as mes, sum(n.valor_total)::float as valor,
+                          count(*) as nfs, count(distinct n.unidade_id) as unidades
+                   from nfe n where 1=1 {filtro_nf} group by 1 order by 1""", params)
+    ite = _qry(f"""select to_char(n.data_emissao, 'YYYY-MM') as mes, count(*) as itens
+                   from nfe_itens i join nfe n on n.id = i.nfe_id where 1=1 {filtro_nf} group by 1""", params)
+    meses = ser["mes"].tolist()
+    if mes not in meses:
+        st.info("Sem dados para o mês escolhido.")
+        return
+    d_val = dict(zip(ser["mes"], ser["valor"]))
+    d_nfs = dict(zip(ser["mes"], ser["nfs"]))
+    d_un = dict(zip(ser["mes"], ser["unidades"]))
+    d_it = dict(zip(ite["mes"], ite["itens"])) if not ite.empty else {}
+    jan6 = _janela(meses, mes, 6)
+    ant = meses[meses.index(mes) - 1] if meses.index(mes) > 0 else None
+    sp = lambda d: [float(d.get(m, 0)) for m in jan6]
+    pc = lambda d: _pct(d.get(mes, 0), d.get(ant) if ant else None)
+
     a, b, c, d = st.columns(4)
     with a:
-        ui.card(f"Compras em {_rot(mes)}", ui.moeda(total), nota, "escuro", tendencia=tend)
+        _md(_kpi("Valor total em compras", ui.moeda(d_val.get(mes, 0)), "carrinho", pc(d_val),
+                         _spark(sp(d_val), "#2F8BFF"), escuro=True), unsafe_allow_html=True)
     with b:
-        ui.card("NFs lançadas", len(nf), f"produtos {ui.moeda(nf.loc[nf['tipo'] == 'produto', 'valor'].sum())}")
+        _md(_kpi("Itens comprados", f"{int(d_it.get(mes, 0)):,}".replace(",", "."), "caixa", pc(d_it),
+                         _spark(sp(d_it), "#1374E9"), nota="itens das NFs lançadas"), unsafe_allow_html=True)
     with c:
-        ui.card("NFs a conferir", n_conf, "divergências a revisar", "alerta" if n_conf else "ok")
+        _md(_kpi("Notas fiscais", f"{int(d_nfs.get(mes, 0)):,}".replace(",", "."), "nota", pc(d_nfs),
+                         _spark(sp(d_nfs), "#7B61FF")), unsafe_allow_html=True)
     with d:
-        if pend is not None:
-            ui.card("Pedidos pendentes", pend[0], f"{pend[1]} item(ns) novo(s)", "alerta" if pend[0] else "ok")
-        else:
-            ui.card("Unidades ativas", db.query_one(
-                "select count(*) as n from locais where ativo and tipo = 'unidade'")["n"])
+        _md(_kpi("Unidades ativas", f"{int(d_un.get(mes, 0)):02d}", "predio", pc(d_un),
+                         _spark(sp(d_un), "#25B56A", barras=True), nota="com compras no mês"), unsafe_allow_html=True)
 
-    # --- evolução + rosca ---
+    # --- evolução (linha) + compras por categoria (rosca) ---
     g1, g2 = st.columns([3, 2])
-    ev = db.query(
-        f"""select to_char(data_emissao, 'YYYY-MM') as mes, n.tipo, sum(valor_total)::float as valor
-            from nfe n where 1=1 {filtro_nf} group by 1, 2 order by 1 desc limit 24""", params)
     with g1, st.container(border=True):
-        st.markdown("**Evolução das compras**")
-        st.caption("Valor lançado por mês de emissão (últimos 6 meses)")
-        if ev.empty:
-            st.info("Sem dados para o gráfico.")
-        else:
-            ultimos = sorted(ev["mes"].unique())[-6:]
-            ev = ev[ev["mes"].isin(ultimos)].copy()
-            ev["rotulo"] = ev["mes"].map(_rot)
-            ev["Tipo"] = ev["tipo"].map(ROTULO_TIPO).fillna(ev["tipo"])
-            ui.grafico_mensal(ev, "mes", "rotulo", "valor", "Tipo", {"Produtos": "#1374E9", "Serviços": "#FFD90A"})
+        h1, h2 = st.columns([3, 2])
+        with h1:
+            _md(_cab("carrinho", "Evolução das compras", "Acompanhe o investimento ao longo do tempo"),
+                        unsafe_allow_html=True)
+        with h2:
+            ops = ["6 meses", "12 meses", "Ano todo"]
+            try:
+                per = st.segmented_control("Período", ops, default="6 meses", key="dash_per", label_visibility="collapsed")
+            except Exception:
+                per = st.radio("Período", ops, horizontal=True, key="dash_per", label_visibility="collapsed")
+        n = {"6 meses": 6, "12 meses": 12}.get(per or "6 meses", 0)
+        jn = _janela(meses, mes, n)
+        rots = [(MESES[int(m[5:])] + ("" if len(jn) <= 6 else "/" + m[2:4])) for m in jn]
+        _md(_grafico_linha(rots, [float(d_val[m]) for m in jn], ui.moeda(d_val[jn[-1]])), unsafe_allow_html=True)
+
+    cat = _qry(f"""select coalesce(c.nome, 'Sem categoria') as categoria, sum(i.valor_total)::float as valor
+                   from nfe_itens i join nfe n on n.id = i.nfe_id
+                   left join produtos p on p.id = i.produto_id left join categorias c on c.id = p.categoria_id
+                   where to_char(n.data_emissao, 'YYYY-MM') = :m {filtro_nf}
+                   group by 1 order by 2 desc""", {**params, "m": mes})
     with g2, st.container(border=True):
-        st.markdown("**Produtos x Serviços**")
-        st.caption(f"Compras de {_rot(mes)}")
-        _donut_tipo(nf)
-
-    # --- top fornecedores, alerta de estoque, resumo por unidade ---
-    h1, h2, h3 = st.columns(3)
-    with h1, st.container(border=True):
-        st.markdown("**Top 5 fornecedores**")
-        st.caption(f"Valor comprado em {_rot(mes)}")
-        _top_fornecedores(nf)
-    with h2, st.container(border=True):
-        st.markdown("**Alerta de estoque**")
-        itens = _alerta_estoque(unidade_id)
-        if itens is None:
-            st.caption("Controle de estoque indisponível neste ambiente.")
-        elif itens.empty:
-            st.caption("Nenhum item em falta ou abaixo do mínimo.")
+        _md(_cab("rosca", "Compras por categoria", "Distribuição do investimento"), unsafe_allow_html=True)
+        cat = cat[cat["valor"] > 0] if not cat.empty else cat
+        if cat.empty:
+            st.caption("Sem itens de NF carregados neste mês para dividir por categoria.")
         else:
-            st.caption("Itens mais críticos da Central")
-            st.markdown("".join(
-                f"<div class='al-item'><span>{html.escape(str(r.nome))}</span>"
-                f"<span class='al-tag {'falta' if r.saldo <= 0 else 'baixo'}'>"
-                f"{'Em falta' if r.saldo <= 0 else 'Baixo'} · {r.saldo:g}</span></div>"
-                for r in itens.itertuples()), unsafe_allow_html=True)
-    with h3, st.container(border=True):
-        st.markdown("**Resumo por unidade**")
-        st.caption(f"Compras de {_rot(mes)}")
-        por_un = (nf.groupby("unidade").agg(valor=("valor", "sum"), nfs=("valor", "size"))
-                    .reset_index().sort_values("valor", ascending=False))
-        st.dataframe(por_un, hide_index=True, width="stretch", column_config={
-            "unidade": "Unidade", "nfs": st.column_config.NumberColumn("NFs"),
-            "valor": st.column_config.NumberColumn("Valor", format="R$ %.2f")})
+            lista = list(zip(cat["categoria"], cat["valor"]))
+            top, resto = lista[:3], lista[3:]
+            if resto:
+                top.append(("Outros", sum(v for _, v in resto)))
+            elif len(top) == 3 and len(lista) == 3:
+                pass
+            _md(_rosca(top, float(cat["valor"].sum()), _rot(mes)), unsafe_allow_html=True)
 
-    if est and est[0]:
-        e1, e2, e3 = st.columns(3)
-        with e1:
-            ui.card("Itens controlados na Central", est[0], "com contagem ou entrada")
-        with e2:
-            ui.card("Itens em falta", est[1], "saldo zerado ou negativo", "perigo" if est[1] else "ok")
-        with e3:
-            ui.card("Abaixo do mínimo", est[2], "só itens com mínimo definido", "alerta" if est[2] else "ok")
+    # --- top produtos, alerta de estoque, resumo por unidade ---
+    h1, h2, h3 = st.columns(3)
+    top = _qry(f"""select coalesce(p.nome, i.descricao) as produto, sum(i.valor_total)::float as valor
+                   from nfe_itens i join nfe n on n.id = i.nfe_id left join produtos p on p.id = i.produto_id
+                   where to_char(n.data_emissao, 'YYYY-MM') = :m {filtro_nf}
+                   group by 1 order by 2 desc limit 5""", {**params, "m": mes})
+    with h1, st.container(border=True):
+        _md(_cab("troféu", "Top 5 produtos mais comprados", f"Valor em {_rot(mes)}"), unsafe_allow_html=True)
+        if top.empty:
+            st.caption("Sem itens de NF carregados neste mês.")
+        else:
+            mx = float(top["valor"].max()) or 1.0
+            _md("".join(
+                f"<div class='tp-i'><span class='tp-n'>{k}</span><span class='tp-nm'>{html.escape(str(r.produto))}</span>"
+                f"<div class='tp-b'><div style='width:{max(4, r.valor / mx * 100):.0f}%'></div></div>"
+                f"<span class='tp-v'>{html.escape(ui.moeda(r.valor))}</span></div>"
+                for k, r in enumerate(top.itertuples(), 1)), unsafe_allow_html=True)
+
+    qtd = _qtd_alerta(unidade_id)
+    caixa = ui.logo_base64("caixa_alerta.png")
+    with h2:
+        try:
+            alerta = st.container(key="alerta_est")
+        except TypeError:
+            alerta, caixa = st.container(border=True), ""
+    with alerta:
+        _md(
+            f"<div style='display:flex;align-items:center;gap:.7rem'><span class='bx-ic' style='background:#fff'>{_ic('lampada')}</span>"
+            f"<span class='al-tt'>Alerta de Estoque</span></div>", unsafe_allow_html=True)
+        if qtd is None:
+            _md("<div class='al-tx'>Controle de estoque indisponível neste ambiente.</div>", unsafe_allow_html=True)
+        elif qtd == 0:
+            _md("<div class='al-tx'>Nenhum item em falta ou abaixo do mínimo.</div>", unsafe_allow_html=True)
+        else:
+            plural = "produtos estão" if qtd != 1 else "produto está"
+            _md(f"<div class='al-tx'>{qtd} {plural} com estoque abaixo do mínimo.</div>", unsafe_allow_html=True)
+        pg = st.session_state.get("_pg_estoque")
+        if pg is not None:
+            try:
+                st.page_link(pg, label="Ver detalhes", icon=":material/arrow_forward:")
+            except Exception:
+                pass
+        if caixa:
+            _md(f"<img class='al-box' src='data:image/png;base64,{caixa}'/>", unsafe_allow_html=True)
+
+    por_un = (nf.groupby("unidade")["valor"].sum().sort_values(ascending=False).head(6))
+    with h3, st.container(border=True):
+        _md(_cab("barras", "Resumo por Unidade", f"Compras de {_rot(mes)}"), unsafe_allow_html=True)
+        if por_un.empty:
+            st.caption("Sem compras no mês.")
+        else:
+            mx = float(por_un.max()) or 1.0
+            _md("".join(
+                f"<div class='un-i'><span>{html.escape(str(u))}</span><div class='un-b'><div style='width:{max(4, v / mx * 100):.0f}%'></div></div>"
+                f"<b>{html.escape(ui.moeda(v))}</b></div>" for u, v in por_un.items()), unsafe_allow_html=True)
 
 
 def _aba_compras(nf, mes):
