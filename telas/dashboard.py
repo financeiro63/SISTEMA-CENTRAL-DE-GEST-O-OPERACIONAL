@@ -18,19 +18,20 @@ MESES_LONGOS = ["", "janeiro", "fevereiro", "março", "abril", "maio", "junho", 
 
 _CSS_DASH = """<style>
 .dash-banner{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-radius:18px;
- min-height:150px;padding:1.2rem 2rem;margin:0 0 1.1rem 0;box-shadow:0 2px 10px rgba(10,37,64,.07);}
+ min-height:170px;align-items:flex-start;padding:1.3rem 2rem;margin:0;box-shadow:0 2px 10px rgba(10,37,64,.07);}
 .dash-ola{font-size:2rem;font-weight:800;line-height:1.1;color:#0A1F44;}
 .dash-sub{font-size:1.05rem;color:#4A5A70;margin-top:.4rem;}
 .dash-data{display:flex;align-items:center;gap:.5rem;font-size:.9rem;font-weight:700;color:#0A1F44;background:#fff;
  border-radius:14px;padding:.65rem 1.1rem;white-space:nowrap;box-shadow:0 2px 10px rgba(10,37,64,.12);}
-.kp{position:relative;background:#fff;border-radius:16px;padding:1rem 1.1rem;min-height:140px;margin-bottom:.9rem;overflow:hidden;
+.kp{position:relative;background:#fff;border-radius:16px;padding:1rem 1.1rem;min-height:128px;margin-bottom:.9rem;overflow:hidden;
  box-shadow:0 2px 10px rgba(10,37,64,.07);border:1px solid #E3EAF6;}
 .kp.escuro{background:linear-gradient(135deg,#021432,#0A2A5E);border-color:#021432;}
 .kp-ic{position:absolute;left:1.1rem;top:1rem;width:42px;height:42px;border-radius:50%;background:#E6F0FE;
  display:flex;align-items:center;justify-content:center;}
 .kp.escuro .kp-ic{background:#1374E9;}
 .kp-c{margin-left:54px;position:relative;z-index:2;}
-.kp-d,.kp-n{max-width:50%;}
+.kp-d,.kp-n{white-space:nowrap;}
+.kp-n{font-size:.7rem;}
 .kp-t{font-size:.95rem;font-weight:600;color:#16233A;}
 .kp.escuro .kp-t{color:#E8EFFB;}
 .kp-v{white-space:nowrap;font-size:1.75rem;font-weight:800;color:#0A1F44;line-height:1.15;margin-top:.15rem;}
@@ -39,8 +40,26 @@ _CSS_DASH = """<style>
 .kp-d.neg{color:#E0392B;} .kp-d.neu{color:#7A8AA3;font-weight:600;}
 .kp-n{font-size:.72rem;color:#7A8AA3;margin-top:.1rem;}
 .kp.escuro .kp-n{color:#B9C7E0;}
-.kp-sp{position:absolute;right:0;bottom:0;width:42%;height:58%;z-index:1;opacity:.95;}
+.kp-sp{position:absolute;right:0;bottom:0;width:46%;height:52%;z-index:1;opacity:.9;}
 .kp-sp svg{width:100%;height:100%;display:block;}
+.st-key-topo_dash{position:relative;}
+.dash-data{align-self:flex-start;margin-top:1.6rem;}
+.dash-banner{box-sizing:border-box;}
+.st-key-f_mes,.st-key-f_uni{position:absolute;top:112px;width:190px;z-index:6;}
+.st-key-f_uni{left:calc(2rem + 36.5rem);} .st-key-f_mes{left:calc(2rem + 36.5rem + 202px);}
+.st-key-f_mes [data-testid="stWidgetLabel"],.st-key-f_uni [data-testid="stWidgetLabel"]{display:none;}
+.st-key-f_mes [data-baseweb="select"]>div,.st-key-f_uni [data-baseweb="select"]>div{background-color:#fff;border:0;
+ border-radius:14px;font-weight:700;font-size:.9rem;height:44px;min-height:44px;box-shadow:0 2px 10px rgba(10,37,64,.18);}
+.st-key-topo_dash [data-testid="stTabs"]{margin-top:-4.6rem;position:relative;z-index:4;}
+.st-key-topo_dash [role="tablist"]{padding-left:2rem;}
+.st-key-topo_dash [role="tabpanel"]{padding-top:2.2rem;}
+@media (max-width:900px){
+ .st-key-f_mes,.st-key-f_uni{position:static;width:auto;margin:.3rem 0;left:auto;right:auto;}
+ .st-key-topo_dash [data-testid="stTabs"]{margin-top:0;}
+ .st-key-topo_dash [role="tablist"]{padding-left:0;}
+ .st-key-topo_dash [role="tabpanel"]{padding-top:1rem;}
+ .dash-banner{min-height:150px;}
+}
 .bx-h{display:flex;align-items:center;gap:.7rem;margin-bottom:.4rem;}
 .bx-ic{width:38px;height:38px;border-radius:50%;background:#E6F0FE;display:flex;align-items:center;justify-content:center;flex:none;}
 .bx-t{font-weight:800;font-size:1.02rem;color:#0A1F44;line-height:1.15;}
@@ -85,6 +104,10 @@ def _md(txt, **k):
     return st.markdown(txt, **k)
 
 
+def _rot_longo(m: str) -> str:
+    return f"{MESES_LONGOS[int(m[5:])].capitalize()} de {m[:4]}"
+
+
 def _saudacao() -> str:
     h = datetime.now(ZoneInfo("America/Sao_Paulo")).hour
     return "Bom dia" if h < 12 else ("Boa tarde" if h < 18 else "Boa noite")
@@ -99,49 +122,55 @@ def _hoje() -> str:
 def _banner():
     u = auth.usuario_atual() or {}
     nome = html.escape(str(u.get("nome") or "").split(" ")[0])
-    hoje = datetime.now(ZoneInfo("America/Sao_Paulo"))
-    rot_mes = f"{hoje.day} de {MESES_LONGOS[hoje.month]} de {hoje.year}"      # data de hoje (dia), não o mês do filtro
     foto = ui.logo_base64("banner_nadador.jpg")
     fundo = ("linear-gradient(90deg,#F2F6FE calc(100% - 585px),rgba(242,246,254,0) calc(100% - 400px)),"
              f"url(data:image/jpeg;base64,{foto}) right center/auto 100% no-repeat,#F2F6FE") if foto else "#F2F6FE"
+    hoje = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    data = f"{hoje.day} de {MESES_LONGOS[hoje.month]} de {hoje.year}"
     cal = ("<svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#0A1F44' stroke-width='2' "
            "stroke-linecap='round'><rect x='3' y='5' width='18' height='16' rx='3'/><path d='M3 10h18M8 3v4M16 3v4'/></svg>")
-    _md(
-        f"<div class='dash-banner' style=\"background:{fundo}\"><div>"
+    _md(f"<div class='dash-banner' style=\"background:{fundo}\"><div>"
         f"<div class='dash-ola'>Olá{', ' + nome if nome else ''}! 👋</div>"
         f"<div class='dash-sub'>Veja como está a sua operação hoje.</div></div>"
-        f"<div class='dash-data'>{cal}{rot_mes}</div></div>", unsafe_allow_html=True)
+        f"<div class='dash-data'>{cal}{data}</div></div>", unsafe_allow_html=True)
 
 
 def render():
     st.markdown(_CSS_DASH, unsafe_allow_html=True)
-    _banner()
+    try:                                   # container com chave: permite posicionar filtros e abas sobre o banner
+        topo = st.container(key="topo_dash")
+    except TypeError:
+        topo = st.container()
+    with topo:
+        _banner()
+        try:
+            c_uni, c_mes = st.container(key="f_uni"), st.container(key="f_mes")
+        except TypeError:
+            c_uni, c_mes = st.container(), st.container()
+        with c_uni:
+            unidade_id, unidade_nome = ui.filtro_unidade("dash_unidade")
+        filtro_nf = "" if unidade_id is None else "and n.unidade_id = :u"
+        params = {"u": unidade_id}
+        meses = db.query(f"""select distinct to_char(data_emissao, 'YYYY-MM') as mes
+                             from nfe n where 1=1 {filtro_nf} order by 1 desc""", params)["mes"].tolist()
+        mes = None
+        with c_mes:
+            if meses:
+                mes = st.selectbox("Mês de emissão", meses, format_func=_rot, key="dash_mes")
 
-    f1, f2, _ = st.columns([2, 2, 3])
-    with f1:
-        unidade_id, unidade_nome = ui.filtro_unidade("dash_unidade")
-    filtro_nf = "" if unidade_id is None else "and n.unidade_id = :u"
-    params = {"u": unidade_id}
+        aba_res, aba_comp, aba_est, aba_cat = st.tabs([":material/bar_chart: Visão geral", ":material/shopping_cart: Compras",
+                                                       ":material/inventory_2: Estoque", ":material/category: Categorias"])
+        nf = _nfs_do_mes(mes, filtro_nf, params) if mes else None
+        anterior = _total_mes_anterior(meses, mes, filtro_nf, params) if mes else None
 
-    meses = db.query(f"""select distinct to_char(data_emissao, 'YYYY-MM') as mes
-                         from nfe n where 1=1 {filtro_nf} order by 1 desc""", params)["mes"].tolist()
-    mes = None
-    with f2:
-        if meses:
-            mes = st.selectbox("Mês de emissão", meses, format_func=_rot, key="dash_mes")
-
-    aba_res, aba_comp, aba_est, aba_cat = st.tabs(["Resumo", "Compras", "Estoque", "Categorias"])
-    nf = _nfs_do_mes(mes, filtro_nf, params) if mes else None
-    anterior = _total_mes_anterior(meses, mes, filtro_nf, params) if mes else None
-
-    with aba_res:
-        _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior)
-    with aba_comp:
-        _aba_compras(nf, mes)
-    with aba_est:
-        _aba_estoque(unidade_id)
-    with aba_cat:
-        _aba_categorias(unidade_id, unidade_nome)
+        with aba_res:
+            _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior)
+        with aba_comp:
+            _aba_compras(nf, mes)
+        with aba_est:
+            _aba_estoque(unidade_id)
+        with aba_cat:
+            _aba_categorias(unidade_id, unidade_nome)
 
 
 # ---------------------------------------------------------------------
