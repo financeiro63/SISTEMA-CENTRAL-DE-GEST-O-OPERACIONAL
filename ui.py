@@ -162,12 +162,13 @@ CSS_PADRAO = """
 [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stForm"], [data-testid="stExpander"],
 [data-testid="stMetric"] { border-radius:16px !important; box-shadow:0 2px 10px rgba(10,37,64,.07); }
 [data-testid="stDataFrame"] { border-radius:14px; }
-/* abas em pílula */
-[data-baseweb="tab-list"] { border-bottom:0; gap:.4rem; }
-[data-baseweb="tab"] { border-radius:999px; background:#FFFFFF; border:1px solid #E3EAF6; padding:.45rem 1.1rem; }
-[data-baseweb="tab"][aria-selected="true"] { background:#021432; color:#FFFFFF; border-color:#021432; }
-[data-baseweb="tab"][aria-selected="true"] p { color:#FFFFFF; }
-[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display:none; }
+/* abas em pílula (seletores por papel ARIA: valem em qualquer versão do Streamlit) */
+[role="tablist"] { border-bottom:0 !important; gap:.4rem; }
+button[role="tab"] { border-radius:999px !important; background:#FFFFFF !important; border:1px solid #E3EAF6 !important;
+    padding:.45rem 1.1rem !important; height:auto !important; }
+button[role="tab"][aria-selected="true"] { background:#021432 !important; border-color:#021432 !important; }
+button[role="tab"][aria-selected="true"], button[role="tab"][aria-selected="true"] * { color:#FFFFFF !important; }
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display:none !important; }
 /* botões */
 button[kind="primary"] { background:#1374E9; border-color:#1374E9; border-radius:10px; }
 button[kind="primary"]:hover { background:#0F5FC2; border-color:#0F5FC2; }
