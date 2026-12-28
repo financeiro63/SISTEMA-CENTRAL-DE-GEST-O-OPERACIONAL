@@ -126,7 +126,7 @@ def render():
     vis = vis.assign(cnpj=vis["cnpj"].apply(ui.formatar_cnpj))
     st.dataframe(
         vis[["nome_fantasia", "razao_social", "cnpj", "categorias", "telefone", "whatsapp",
-             "email", "produtos_fornecidos"]],
+             "email", "produtos_fornecidos"]].fillna(""),
         hide_index=True, width="stretch",
         column_config={"nome_fantasia": "Nome fantasia", "razao_social": "Razão social",
                        "cnpj": "CNPJ", "categorias": "Categorias", "telefone": "Telefone",

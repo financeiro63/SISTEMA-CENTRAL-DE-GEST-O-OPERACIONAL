@@ -23,14 +23,14 @@ _CSS_DASH = """<style>
 .dash-sub{font-size:1.05rem;color:#4A5A70;margin-top:.4rem;}
 .dash-data{display:flex;align-items:center;gap:.5rem;font-size:.9rem;font-weight:700;color:#0A1F44;background:#fff;
  border-radius:14px;padding:.65rem 1.1rem;white-space:nowrap;box-shadow:0 2px 10px rgba(10,37,64,.12);}
-.kp{position:relative;background:#fff;border-radius:16px;padding:1rem 1.1rem;min-height:140px;overflow:hidden;
+.kp{position:relative;background:#fff;border-radius:16px;padding:1rem 1.1rem;min-height:140px;margin-bottom:.9rem;overflow:hidden;
  box-shadow:0 2px 10px rgba(10,37,64,.07);border:1px solid #E3EAF6;}
 .kp.escuro{background:linear-gradient(135deg,#021432,#0A2A5E);border-color:#021432;}
 .kp-ic{position:absolute;left:1.1rem;top:1rem;width:42px;height:42px;border-radius:50%;background:#E6F0FE;
  display:flex;align-items:center;justify-content:center;}
 .kp.escuro .kp-ic{background:#1374E9;}
 .kp-c{margin-left:54px;position:relative;z-index:2;}
-.kp-d,.kp-n{max-width:56%;}
+.kp-d,.kp-n{max-width:50%;}
 .kp-t{font-size:.95rem;font-weight:600;color:#16233A;}
 .kp.escuro .kp-t{color:#E8EFFB;}
 .kp-v{white-space:nowrap;font-size:1.75rem;font-weight:800;color:#0A1F44;line-height:1.15;margin-top:.15rem;}
