@@ -154,20 +154,28 @@ CSS_PADRAO = """
 <style>
 /* ---- padrão visual único (igual à Visão geral) ---- */
 .stApp { background:#F3F6FE; }
-/* cartões, blocos e tabelas: cantos 16 e sombra suave */
-.card { border-radius:16px; border:1px solid #E3EAF6; box-shadow:0 2px 10px rgba(10,37,64,.07); }
-.card::before { display:none; }
-.card.ok::before, .card.alerta::before, .card.perigo::before { display:block; }
-.card .valor { font-size:1.75rem; font-weight:800; }
+/* cartões de indicador: igual aos da Visão geral (ícone redondo, cantos 16, sombra suave) */
+.card { position:relative; background:#FFFFFF; border:1px solid #E3EAF6; border-radius:16px;
+        box-shadow:0 2px 10px rgba(10,37,64,.07); padding:1rem 1.1rem 1rem 4.4rem; min-height:104px; }
+.card::before { display:none !important; }
+.card .ic { position:absolute; left:1.1rem; top:1rem; width:42px; height:42px; border-radius:50%;
+            background:#E6F0FE; display:flex; align-items:center; justify-content:center; }
+.card.alerta { background:#FFFBEA; border-color:#F6E3A1; } .card.alerta .ic { background:#FFEFB8; }
+.card.perigo { background:#FDF2F1; border-color:#F3C9C5; } .card.perigo .ic { background:#FBDAD6; }
+.card.ok .ic { background:#DDF3E8; }
+.card.inativo .ic { background:#E7ECF4; }
+.card .rotulo { font-size:.92rem; font-weight:600; color:#16233A; text-transform:none; letter-spacing:0; }
+.card .valor { font-size:1.75rem; font-weight:800; margin-top:.1rem; }
 [data-testid="stVerticalBlockBorderWrapper"], [data-testid="stForm"], [data-testid="stExpander"],
 [data-testid="stMetric"] { border-radius:16px !important; box-shadow:0 2px 10px rgba(10,37,64,.07); }
 [data-testid="stDataFrame"] { border-radius:14px; }
-/* abas em pílula (seletores por papel ARIA: valem em qualquer versão do Streamlit) */
+/* abas em pílula (seletores por papel ARIA e data-testid: valem em várias versões do Streamlit) */
 [role="tablist"] { border-bottom:0 !important; gap:.4rem; }
-button[role="tab"] { border-radius:999px !important; background:#FFFFFF !important; border:1px solid #E3EAF6 !important;
-    padding:.45rem 1.1rem !important; height:auto !important; }
-button[role="tab"][aria-selected="true"] { background:#021432 !important; border-color:#021432 !important; }
-button[role="tab"][aria-selected="true"], button[role="tab"][aria-selected="true"] * { color:#FFFFFF !important; }
+button[role="tab"], button[data-testid="stTab"] { border-radius:999px !important; background:#FFFFFF !important;
+    border:1px solid #E3EAF6 !important; padding:.45rem 1.1rem !important; height:auto !important; }
+button[role="tab"][aria-selected="true"], button[data-testid="stTab"][aria-selected="true"] {
+    background:#021432 !important; border-color:#021432 !important; }
+button[role="tab"][aria-selected="true"] *, button[data-testid="stTab"][aria-selected="true"] * { color:#FFFFFF !important; }
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] { display:none !important; }
 /* botões */
 button[kind="primary"] { background:#1374E9; border-color:#1374E9; border-radius:10px; }
@@ -205,14 +213,63 @@ def cabecalho(titulo: str, subtitulo: str = "", etiqueta: str = ""):
                 unsafe_allow_html=True)
 
 
-def card(rotulo: str, valor, nota: str = "", tipo: str = "", tendencia: str = ""):
-    """Cartão de indicador. tipo: '', 'alerta', 'perigo', 'ok', 'inativo'.
-    tendencia: 'up' (verde) ou 'down' (vermelho) pinta a linha de nota."""
+_ICONES = {
+    "carrinho": "<path d='M3 4h2l2.2 10.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20 8H6'/><circle cx='9.5' cy='20' r='1.3'/><circle cx='17' cy='20' r='1.3'/>",
+    "nota": "<path d='M7 3h8l4 4v14H7z'/><path d='M15 3v4h4M10 12h6M10 16h6'/>",
+    "caixa": "<path d='M12 3l8 4v10l-8 4-8-4V7z'/><path d='M4 7l8 4 8-4M12 11v10'/>",
+    "predio": "<path d='M4 21V8l6-4v17M10 21V10l10 3v8M3 21h18'/>",
+    "sino": "<path d='M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4'/>",
+    "barras": "<path d='M5 20V11M12 20V5M19 20v-8'/>",
+    "alerta": "<path d='M12 3l10 18H2z'/><path d='M12 10v5M12 18h.01'/>",
+    "check": "<circle cx='12' cy='12' r='9'/><path d='M8 12.5l3 3 5-6'/>",
+    "pessoas": "<circle cx='12' cy='8' r='4'/><path d='M4 21a8 8 0 0 1 16 0'/>",
+    "lista": "<path d='M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'/>",
+    "caminhao": "<path d='M3 7h11v9H3zM14 10h4l3 3v3h-7'/><circle cx='7' cy='18' r='1.8'/><circle cx='17' cy='18' r='1.8'/>",
+}
+_COR_ICONE = {"": "#1374E9", "alerta": "#B7791F", "perigo": "#C8372D", "ok": "#16794C", "inativo": "#7A8AA3"}
+
+
+def icone(nome: str, cor: str = "#1374E9", tamanho: int = 20) -> str:
+    return (f"<svg width='{tamanho}' height='{tamanho}' viewBox='0 0 24 24' fill='none' stroke='{cor}' stroke-width='1.9' "
+            f"stroke-linecap='round' stroke-linejoin='round'>{_ICONES.get(nome, _ICONES['barras'])}</svg>")
+
+
+def _icone_auto(rotulo: str, tipo: str) -> str:
+    r = str(rotulo).lower()
+    if tipo in ("alerta", "perigo") and any(k in r for k in ("conferir", "baixo", "negativ", "falta", "pendente", "recus")):
+        return "alerta"
+    for chaves, nome in ((("valor", "total", "compra", "gasto"), "carrinho"),
+                         (("nf", "nota"), "nota"),
+                         (("item", "produto", "saldo", "estoque", "zerado"), "caixa"),
+                         (("unidade", "central"), "predio"),
+                         (("entregue",), "check"),
+                         (("pedido",), "sino"),
+                         (("usuário", "usuario", "gerente"), "pessoas"),
+                         (("fornecedor",), "caminhao"),
+                         (("ativo", "ativa"), "check")):
+        if any(k in r for k in chaves):
+            return nome
+    return "barras"
+
+
+def card(rotulo: str, valor, nota: str = "", tipo: str = "", tendencia: str = "", icone_nome: str = ""):
+    """Cartão de indicador (mesmo estilo da Visão geral). tipo: '', 'alerta', 'perigo', 'ok', 'inativo'.
+    tendencia: 'up' (verde) ou 'down' (vermelho) pinta a linha de nota. O ícone é escolhido pelo rótulo."""
+    ic = icone(icone_nome or _icone_auto(rotulo, tipo), _COR_ICONE.get(tipo, "#1374E9"))
     st.markdown(
-        f"<div class='card {tipo}'><div class='rotulo'>{rotulo}</div>"
-        f"<div class='valor'>{valor}</div><div class='nota {tendencia}'>{nota}</div></div>",
+        f"<div class='card {tipo}'><span class='ic'>{ic}</span><div class='rotulo'>{rotulo}</div>"
+        f"<div class='valor'>{valor}</div><div class='nota {tendencia}'>{nota}</div></div>".replace("$", "&#36;"),
         unsafe_allow_html=True,
     )
+
+
+def cartoes(itens):
+    """Fileira de cartões: lista de (rótulo, valor, nota, tipo)."""
+    cols = st.columns(len(itens))
+    for col, it in zip(cols, itens):
+        rot, val, *resto = it
+        with col:
+            card(rot, val, *(resto + ["", ""])[:2])
 
 
 def aviso(texto: str, tipo: str = "info"):
