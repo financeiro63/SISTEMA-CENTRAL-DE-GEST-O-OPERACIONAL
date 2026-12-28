@@ -82,8 +82,8 @@ P = _pagina
 pagina_inicial = P(dashboard.render, title="Visão geral", icon=":material/dashboard:", default=True)
 topo = {"": [pagina_inicial]}
 compras = [P(notas.render, title="Notas fiscais", icon=":material/receipt_long:", url_path="notas"),
-           P(itens.render, title="Itens comprados", icon=":material/shopping_cart:", url_path="itens")]
-atalhos = []
+           P(dashboard.render_categorias, title="Categorias", icon=":material/category:", url_path="categorias")]
+atalhos = [P(itens.render, ocultar=True, title="Itens comprados", icon=":material/shopping_cart:", url_path="itens")]
 if usuario["perfil"] in ("gestor", "compras"):
     _pend = solicitacoes.contagem()
     _pg_estoque = P(estoque.render, title="Estoque", icon=":material/warehouse:", url_path="estoque")
@@ -92,8 +92,8 @@ if usuario["perfil"] in ("gestor", "compras"):
                     icon=":material/inbox:", url_path="pedidos")
     st.session_state["_pg_pedidos"] = _pg_pedidos
     topo[""] += [_pg_estoque, _pg_pedidos]
-    atalhos = [P(links_gerentes.render, ocultar=True, title="Links dos gerentes",
-                 icon=":material/link:", url_path="links")]
+    atalhos += [P(links_gerentes.render, ocultar=True, title="Links dos gerentes",
+                  icon=":material/link:", url_path="links")]
 topo["Compras"] = compras
 
 _cadastros = [
