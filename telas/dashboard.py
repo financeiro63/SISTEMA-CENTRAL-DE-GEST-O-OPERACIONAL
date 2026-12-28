@@ -64,13 +64,13 @@ _CSS_DASH = """<style>
  padding:.38rem 0;font-size:.88rem;color:#16233A;}
 .un-b{height:10px;background:#E8EEF8;border-radius:99px;overflow:hidden;}
 .un-b>div{height:100%;background:#0B4FB3;border-radius:99px;}
-.st-key-alerta_est{background-color:#DCE8FC;background-image:linear-gradient(135deg,#E2ECFE,#D2E1FC);
+.st-key-alerta_ped{background-color:#DCE8FC;background-image:linear-gradient(135deg,#E2ECFE,#D2E1FC);
  border-radius:16px;padding:1.2rem 1.3rem;min-height:300px;box-shadow:0 2px 10px rgba(10,37,64,.07);position:relative;}
-.st-key-alerta_est .al-box{position:absolute;right:1.2rem;bottom:1.1rem;width:104px;}
+.st-key-alerta_ped .al-box{position:absolute;right:1.2rem;bottom:1.1rem;width:104px;}
 .al-tt{font-weight:800;font-size:1.05rem;color:#0A1F44;}
 .al-tx{font-size:1rem;color:#16233A;margin:.9rem 0 1.1rem 0;max-width:62%;line-height:1.35;}
-.st-key-alerta_est a[data-testid="stPageLink-NavLink"]{background:#021432;border-radius:999px;width:fit-content;padding:.45rem 1.1rem;}
-.st-key-alerta_est a[data-testid="stPageLink-NavLink"] *{color:#fff !important;font-weight:700;}
+.st-key-alerta_ped a[data-testid="stPageLink-NavLink"]{background:#021432;border-radius:999px;width:fit-content;padding:.45rem 1.1rem;}
+.st-key-alerta_ped a[data-testid="stPageLink-NavLink"] *{color:#fff !important;font-weight:700;}
 </style>"""
 
 
@@ -208,6 +208,7 @@ _ICONES = {
     "caixa": "<path d='M12 3l8 4v10l-8 4-8-4V7z'/><path d='M4 7l8 4 8-4M12 11v10'/>",
     "predio": "<path d='M4 21V8l6-4v17M10 21V10l10 3v8M3 21h18'/><path d='M7 11h0M7 15h0M14 15h0M17 16h0'/>",
     "lampada": "<path d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z'/>",
+    "sino": "<path d='M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4'/>",
     "troféu": "<path d='M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 20h8M10 17h4'/>",
     "barras": "<path d='M5 20V11M12 20V5M19 20v-8'/>",
     "rosca": "<path d='M12 3a9 9 0 1 0 9 9h-9z'/><path d='M15 3.5A9 9 0 0 1 20.5 9H15z'/>",
@@ -386,6 +387,63 @@ def _qtd_alerta(unidade_id):
         return None
 
 
+def _alerta_pedido_corpo():
+    """Cartão 'Alerta de Pedido': pedidos de gerentes aguardando decisão. Atualiza sozinho (30 s)."""
+    pend = _pendencias()
+    caixa = ui.logo_base64("caixa_alerta.png")
+    try:
+        alerta = st.container(key="alerta_ped")
+    except TypeError:
+        alerta, caixa = st.container(border=True), ""
+    with alerta:
+        _md(f"<div style='display:flex;align-items:center;gap:.7rem'><span class='bx-ic' style='background:#fff'>{_ic('sino')}</span>"
+            f"<span class='al-tt'>Alerta de Pedido</span></div>", unsafe_allow_html=True)
+        if pend is None:
+            _md("<div class='al-tx'>Os pedidos dos gerentes aparecem aqui para Compras e gestor.</div>", unsafe_allow_html=True)
+        else:
+            ped, novos = pend
+            ant = st.session_state.get("_ult_pedidos")
+            if ant is not None and ped > ant:
+                try:
+                    st.toast(f"Novo pedido recebido! ({ped} aguardando)", icon="🛒")
+                except Exception:
+                    pass
+            st.session_state["_ult_pedidos"] = ped
+            if ped == 0 and novos == 0:
+                texto = "Nenhum pedido aguardando decisão."
+            else:
+                partes = []
+                if ped:
+                    partes.append(f"{ped} {'pedido aguarda' if ped == 1 else 'pedidos aguardam'} decisão")
+                if novos:
+                    partes.append(f"{novos} {'item novo sugerido' if novos == 1 else 'itens novos sugeridos'}")
+                texto = " e ".join(partes) + "."
+            _md(f"<div class='al-tx'>{html.escape(texto)}</div>", unsafe_allow_html=True)
+            if ped:
+                ult = _qry("""select s.id, l.nome as unidade, s.criado_em from solicitacoes s
+                              join locais l on l.id = s.local_id where s.status = 'pendente'
+                              order by s.criado_em desc limit 1""", {})
+                if not ult.empty:
+                    r = ult.iloc[0]
+                    quando = pd.to_datetime(r["criado_em"], utc=True).tz_convert("America/Sao_Paulo").strftime("%d/%m %H:%M")
+                    _md(f"<div class='bx-s' style='margin:-.5rem 0 .9rem 0'>Último: nº {int(r['id'])} · "
+                        f"{html.escape(str(r['unidade']))} · {quando}</div>", unsafe_allow_html=True)
+        pg = st.session_state.get("_pg_pedidos")
+        if pg is not None and pend is not None:
+            try:
+                st.page_link(pg, label="Ver pedidos", icon=":material/arrow_forward:")
+            except Exception:
+                pass
+        if caixa:
+            _md(f"<img class='al-box' src='data:image/png;base64,{caixa}'/>", unsafe_allow_html=True)
+
+
+try:
+    _alerta_pedido = st.fragment(run_every="30s")(_alerta_pedido_corpo)
+except Exception:                       # Streamlit sem fragmento: o cartão atualiza a cada interação
+    _alerta_pedido = _alerta_pedido_corpo
+
+
 def _janela(meses, mes, n):
     """Os n últimos meses até o escolhido (n=0: todos)."""
     ate = [m for m in meses if m <= mes]
@@ -493,32 +551,8 @@ def _aba_resumo(unidade_id, unidade_nome, filtro_nf, params, nf, mes, anterior):
                 f"<span class='tp-v'>{html.escape(ui.moeda(r.valor))}</span></div>"
                 for k, r in enumerate(top.itertuples(), 1)), unsafe_allow_html=True)
 
-    qtd = _qtd_alerta(unidade_id)
-    caixa = ui.logo_base64("caixa_alerta.png")
     with h2:
-        try:
-            alerta = st.container(key="alerta_est")
-        except TypeError:
-            alerta, caixa = st.container(border=True), ""
-    with alerta:
-        _md(
-            f"<div style='display:flex;align-items:center;gap:.7rem'><span class='bx-ic' style='background:#fff'>{_ic('lampada')}</span>"
-            f"<span class='al-tt'>Alerta de Estoque</span></div>", unsafe_allow_html=True)
-        if qtd is None:
-            _md("<div class='al-tx'>Controle de estoque indisponível neste ambiente.</div>", unsafe_allow_html=True)
-        elif qtd == 0:
-            _md("<div class='al-tx'>Nenhum item em falta ou abaixo do mínimo.</div>", unsafe_allow_html=True)
-        else:
-            plural = "produtos estão" if qtd != 1 else "produto está"
-            _md(f"<div class='al-tx'>{qtd} {plural} com estoque abaixo do mínimo.</div>", unsafe_allow_html=True)
-        pg = st.session_state.get("_pg_estoque")
-        if pg is not None:
-            try:
-                st.page_link(pg, label="Ver detalhes", icon=":material/arrow_forward:")
-            except Exception:
-                pass
-        if caixa:
-            _md(f"<img class='al-box' src='data:image/png;base64,{caixa}'/>", unsafe_allow_html=True)
+        _alerta_pedido()
 
     por_un = (nf.groupby("unidade")["valor"].sum().sort_values(ascending=False).head(6))
     with h3, st.container(border=True):
