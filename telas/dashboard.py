@@ -99,11 +99,8 @@ def _hoje() -> str:
 def _banner():
     u = auth.usuario_atual() or {}
     nome = html.escape(str(u.get("nome") or "").split(" ")[0])
-    m = st.session_state.get("dash_mes") or datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%Y-%m")
-    try:
-        rot_mes = f"{MESES_LONGOS[int(m[5:])].capitalize()} de {m[:4]}"
-    except Exception:
-        rot_mes = ""
+    hoje = datetime.now(ZoneInfo("America/Sao_Paulo"))
+    rot_mes = f"{hoje.day} de {MESES_LONGOS[hoje.month]} de {hoje.year}"      # data de hoje (dia), não o mês do filtro
     foto = ui.logo_base64("banner_nadador.jpg")
     fundo = ("linear-gradient(90deg,#F2F6FE calc(100% - 585px),rgba(242,246,254,0) calc(100% - 400px)),"
              f"url(data:image/jpeg;base64,{foto}) right center/auto 100% no-repeat,#F2F6FE") if foto else "#F2F6FE"
